@@ -55,5 +55,46 @@
     "test/convert-januspro-aligner-test.el",
     "test/convert-januspro-vision-filter-test.el",
     "test/convert-januspro-modify-test.el"
-  ]
+  ],
+  "GPT2LMHeadModel": {
+    "status": "not done",
+    "tests": [
+      "test/convert-gpt2-test.el",
+      "test/convert-gpt2-modify-test.el"
+    ]
+  },
+  "RuGPT3XLForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-rugpt3xl-test.el"
+    ]
+  },
+  "GPTNeoXForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-gptneox-test.el",
+      "test/convert-gptneox-modify-test.el"
+    ]
+  },
+  "GraniteForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-granite-filter-test.el"
+    ]
+  },
+  "GraniteSWAForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-granite-filter-test.el"
+    ]
+  },
+  "Granite4VisionForConditionalGeneration": {
+    "status": "not done",
+    "tests": [
+      "test/convert-granite4-projector-map-test.el",
+      "test/convert-granite-filter-test.el",
+      "test/convert-granite4-gguf-test.el",
+      "test/convert-granite4-modify-test.el"
+    ]
+  }
 }

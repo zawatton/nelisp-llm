@@ -55,7 +55,8 @@ def render(source: Path) -> str:
     unknown = sorted(set(proofs) - registered)
     if unknown:
         raise ValueError(f"proofs for unregistered model names: {unknown}")
-    for name, tests in proofs.items():
+    for name, proof in proofs.items():
+        tests = proof.get("tests", []) if isinstance(proof, dict) else proof
         if not tests:
             raise ValueError(f"empty proof list for {name}")
         missing = [test for test in tests if not (Path(__file__).resolve().parents[1] / test).is_file()]
@@ -73,11 +74,20 @@ def render(source: Path) -> str:
         "| Status | Registered name | Model class | Source / kind | Proof test |",
         "| --- | --- | --- | --- | --- |",
     ]
-    lines.extend(
-        f"| {'done' if name in proofs else 'not done'} | `{name}` | `{cls}` | `{where}` | "
-        f"{'<br>'.join(f'`{test}`' for test in proofs.get(name, [])) or '—'} |"
-        for name, cls, where in entries
-    )
+    for name, cls, where in entries:
+        proof = proofs.get(name)
+        if isinstance(proof, dict):
+            status = proof.get("status", "not done")
+            tests = proof.get("tests", [])
+        else:
+            status = "done" if proof else "not done"
+            tests = proof or []
+        if status not in ("done", "not done"):
+            raise ValueError(f"invalid status for {name}: {status}")
+        lines.append(
+            f"| {status} | `{name}` | `{cls}` | `{where}` | "
+            f"{'<br>'.join(f'`{test}`' for test in tests) or '—'} |"
+        )
     lines.append("")
     return "\n".join(lines)
 
