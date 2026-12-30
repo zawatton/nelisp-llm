@@ -1452,7 +1452,9 @@
                  (actual (nl-llm-toolcall-parse apertus input nil))
                  (calls (plist-get actual :tool-calls))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
-                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (reasoning (if (equal "-" (nth 3 fields)) ""
+                              (decode-coding-string
+                               (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)))
                  (expected-calls nil)
                  (index 4))
             (while (< index (length fields))
@@ -2803,19 +2805,23 @@
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-olala.tsv")
         (goto-char (point-min))
+        (when (looking-at "# seeds=") (forward-line 1))
         (while (not (eobp))
           (let* ((fields (split-string (buffer-substring-no-properties
                                         (line-beginning-position) (line-end-position)) "\t"))
                  (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
                  (actual (nl-llm-toolcall-parse olala input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
-                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (reasoning (if (equal "-" (nth 3 fields)) ""
+                              (decode-coding-string
+                               (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)))
                  (expected-calls nil) (index 4)
                  (calls (plist-get actual :tool-calls)))
             (while (< index (length fields))
               (push (list :id (nth index fields) :name (nth (1+ index) fields)
                           :arguments (json-parse-string (nth (+ index 2) fields)
-                                                        :object-type 'plist :array-type 'list))
+                                                        :object-type 'plist :array-type 'list
+                                                        :null-object nil :false-object :false))
                     expected-calls)
               (setq index (+ index 3)))
             (setq expected-calls (nreverse expected-calls))
@@ -2833,13 +2839,14 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Olala b13726 fixture (%d cases)" count)
-       (and (= count 5) (= mismatches 0))))
+       (and (= count 261) (= mismatches 0))))
     (let* ((source-input
             "<|im_start|>assistant<|channel_start|>analysis<|content|>I'm thinking<|channel_end|><|channel_start|>final<|content|>Hello, world!\nWhat's up?<|channel_end|>")
            (expected-content nil) (expected-reasoning nil))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-olala.tsv")
         (goto-char (point-min))
+        (when (looking-at "# seeds=") (forward-line 1))
         (while (and (not (eobp)) (null expected-content))
           (let* ((fields (split-string (buffer-substring-no-properties
                                         (line-beginning-position) (line-end-position)) "\t"))
@@ -2884,7 +2891,7 @@
                                              :parallel-tool-calls t)))
            (stream (with-temp-buffer
                      (insert-file-contents "test/fixtures/llama-b13726-olala.tsv")
-                     (goto-char (point-min)) (forward-line 2)
+                     (goto-char (point-min)) (forward-line 3)
                      (decode-coding-string
                       (nl-llm-toolcall-test-unhex
                        (car (split-string (buffer-substring-no-properties
