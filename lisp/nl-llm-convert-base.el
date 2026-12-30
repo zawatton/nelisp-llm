@@ -229,6 +229,21 @@ Return a plist containing :hparams, :block-count, and :rope-parameters."
     (list :hparams normalized :block-count block-count
           :rope-parameters rope-parameters))))
 
+(defun nl-llm-convert-textmodel-initial-state (hparams model-arch
+                                                     &optional mistral-format)
+  "Return b13726 TextModel.__init__ state for HPARAMS and MODEL-ARCH.
+
+The result combines architecture selection, text-config flattening, block
+count, tensor-map arguments, and RoPE normalization."
+  (let* ((hf-arch (if (nl-llm-convert--python-truthy-p mistral-format) ""
+                    (nl-llm-convert-get-model-architecture hparams 'text)))
+         (prepared (nl-llm-convert-prepare-text-hparams hparams))
+         (normalized (plist-get prepared :hparams))
+         (block-count (plist-get prepared :block-count)))
+    (list :hf-arch hf-arch :hparams normalized :block-count block-count
+          :tensor-map-arch model-arch :tensor-map-block-count block-count
+          :rope-parameters (plist-get prepared :rope-parameters))))
+
 (defun nl-llm-convert-filter-text-tensor-name (name)
   "Apply b13726 ModelBase and TextModel tensor-name filtering to NAME.
 Return the rewritten name, or nil when the tensor is multimodal and skipped."

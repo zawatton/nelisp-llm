@@ -1,0 +1,57 @@
+;;; convert-textmodel-init-test.el --- TextModel init parity -*- lexical-binding: t; -*-
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+(require 'json)
+(require 'nl-llm-convert-base)
+(defun convert-textmodel-init-json-equal-p (left right)
+  (cond ((and (hash-table-p left) (hash-table-p right))
+         (and (= (hash-table-count left) (hash-table-count right))
+              (let ((ok t))
+                (maphash (lambda (key value)
+                           (let ((other (gethash key right :missing)))
+                             (unless (and (not (eq other :missing))
+                                          (convert-textmodel-init-json-equal-p value other))
+                               (setq ok nil))))
+                         left)
+                ok)))
+        ((and (listp left) (listp right))
+         (and (= (length left) (length right))
+              (cl-every #'convert-textmodel-init-json-equal-p left right)))
+        (t (equal left right))))
+(let* ((file (getenv "CONVERT_TEXTMODEL_INIT_CASES"))
+       (cases (with-temp-buffer
+                (insert-file-contents file)
+                (json-parse-buffer :array-type 'list :object-type 'hash-table
+                                   :false-object :false :null-object :null)))
+       (count 0))
+  (dolist (case cases)
+    (let* ((expected (gethash "expected" case))
+           (actual (condition-case error-data
+                       (list :ok (nl-llm-convert-textmodel-initial-state
+                                  (gethash "hparams" case)
+                                  (gethash "model_arch" case)
+                                  (gethash "mistral" case)))
+                     (error (list :error (error-message-string error-data))))))
+      (if (gethash "error" expected)
+          (unless (and (eq (car actual) :error)
+                       (equal (cadr actual) (gethash "error" expected)))
+            (error "TextModel constructor error mismatch in %s: %S / %S"
+                   (gethash "name" case) actual expected))
+        (unless (and (eq (car actual) :ok)
+                     (let* ((state (cadr actual))
+                            (actual-map (vector (plist-get state :tensor-map-arch)
+                                                (plist-get state :tensor-map-block-count)))
+                            (expected-map (vconcat (gethash "tensor_map_args" expected))))
+                       (and (equal (plist-get state :hf-arch) (gethash "hf_arch" expected))
+                            (convert-textmodel-init-json-equal-p
+                             (plist-get state :hparams) (gethash "hparams" expected))
+                            (equal (plist-get state :block-count)
+                                   (gethash "block_count" expected))
+                            (convert-textmodel-init-json-equal-p
+                             (plist-get state :rope-parameters)
+                             (gethash "rope_parameters" expected))
+                            (equal actual-map expected-map))))
+          (progn (message "Actual=%S Expected=%S" (cadr actual) expected)
+                   (error "TextModel constructor mismatch in %s" (gethash "name" case)))))
+      (setq count (1+ count))))
+  (princ (format "TextModel constructor parity: %d cases\n" count)))
+;;; convert-textmodel-init-test.el ends here
