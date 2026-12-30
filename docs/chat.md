@@ -483,6 +483,7 @@ and invoked by index also matches the reference. Calling undefined properties an
 (`m.missing_key()` and `m["missing_key"]()` report `Callee is not a function: got
 Undefined (hint: 'missing_key')` for object, array, string, and integer
 receivers). Calling other non-callable values reports their reference
-runtime type (Integer, String, None, Boolean, or Array). These cases are
+runtime type (Integer, String, None, Boolean, or Array). A bare undefined
+function name keeps its identifier hint. These cases are
 covered by `call-computed` and the `callee-*-error` fixtures, generated from the
 b13726 test-chat-template executable.
