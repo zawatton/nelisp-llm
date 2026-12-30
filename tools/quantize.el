@@ -899,6 +899,74 @@ model traversal remain caller responsibilities."
                           (plist-get selected :bytes))
           :cost total-error)))
 
+(defun nl-llm-quantize-target-apply-boosts (tensors budget tied-embeddings
+                                                   &optional probed-names)
+  "Apply b13726 target-priority boosts to pre-scored TENSORS.
+TENSORS have :name, :n-elements, optional :boost, and candidates with
+binary32 :bpw and :error. BUDGET is the variable-tensor byte budget.
+TIED-EMBEDDINGS enables the special token embedding boost. PROBED-NAMES is a
+list of tensors whose measured probe scores must bypass automatic boosts.
+Return :global-bpw and copied :tensors, preserving the caller's entries."
+  (unless (and (integerp budget) (>= budget 0)
+               (memq tied-embeddings '(nil t))
+               (or (null probed-names)
+                   (cl-every #'stringp probed-names))
+               (cl-every
+                (lambda (tensor)
+                  (and (stringp (plist-get tensor :name))
+                       (integerp (plist-get tensor :n-elements))
+                       (> (plist-get tensor :n-elements) 0)
+                       (or (null (plist-get tensor :boost))
+                           (numberp (plist-get tensor :boost)))
+                       (cl-every (lambda (candidate)
+                                   (and (numberp (plist-get candidate :bpw))
+                                        (numberp (plist-get candidate :error))))
+                                 (plist-get tensor :candidates))))
+                tensors))
+    (error "Invalid target boost inputs"))
+  (let* ((total-elements (apply #'+ (mapcar (lambda (tensor)
+                                               (plist-get tensor :n-elements))
+                                             tensors)))
+         (global-bpw (if (> total-elements 0)
+                         (/ (* 8.0 budget) (float total-elements))
+                       0.0))
+         (result nil))
+    (dolist (tensor tensors)
+      (let* ((name (plist-get tensor :name))
+             (elements (plist-get tensor :n-elements))
+             (boost (or (plist-get tensor :boost) 1.0))
+             (copy (copy-sequence tensor))
+             (candidates (plist-get tensor :candidates)))
+        (unless (member name probed-names)
+          (cond
+           ((string-match-p "ffn_down.weight" name)
+            (if (< global-bpw 2.2)
+                (setq candidates
+                      (mapcar (lambda (candidate)
+                                (let ((item (copy-sequence candidate))
+                                      (bpw (nl-llm-quantize--round-f32
+                                            (plist-get candidate :bpw))))
+                                  (plist-put item :error
+                                             (nl-llm-quantize--round-f32
+                                              (* (nl-llm-quantize--round-f32
+                                                  (plist-get candidate :error))
+                                                 (+ 1.0 (expt 2.0 (- 3.0 bpw))))))
+                                  item))
+                              candidates))
+              (setq boost 6.0)))
+           ((string= name "output.weight") (setq boost 3.0))
+           ((string-match-p "attn_v" name) (setq boost 1.25))
+           ((and tied-embeddings (string= name "token_embd.weight")
+                 (>= global-bpw 2.2))
+            (let ((share (/ (float elements) (float total-elements))))
+              (setq boost (if (<= share 0.10) 2.5
+                            (max 1.25 (* 2.5 (- 1.0 (* 3.0 (- share 0.10)))))))))))
+        (plist-put copy :boost (nl-llm-quantize--round-f32 boost))
+        (when (not (eq candidates (plist-get tensor :candidates)))
+          (plist-put copy :candidates candidates))
+        (push copy result)))
+    (list :global-bpw global-bpw :tensors (nreverse result))))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
