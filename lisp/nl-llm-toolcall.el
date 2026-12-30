@@ -1771,13 +1771,9 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('command7 "<|START_ACTION|>")
                       ('cohere2moe "<|START_ACTION|>")
                       ('muse "\\(?:<|start|>assistant\\)? to=")
-                      ('functionary-v3-2
-                       (let ((names (and parser
-                                         (delq nil (mapcar #'nl-llm-toolcall--declared-name
-                                                          (nl-llm-toolcall-parser-tools parser))))))
-                         (if names
-                             (concat "\\(?:>>>\\)?\\(?:" (regexp-opt names) "\\)[ \\t]*\\n")
-                           "(?!)")))
+                      ;; Functionary has a parser-driven prefix scan below.
+                      ;; Do not expand every declared name into a regexp here.
+                      ('functionary-v3-2 "(?!)")
                       ('harmony-xml
                        "\\(?:<|start|>assistant\\)?[ \\t]*to=")
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")

@@ -2519,6 +2519,16 @@
              (not (string-match-p ">>>" (car (split-string grammar "\n"))))))
       (nl-llm-toolcall-test-check "Functionary reference trigger strings"
         (equal '(">>>all" ">>>") (nl-llm-toolcall-trigger-words functionary))))
+    (let* ((tools (cl-loop for index below 150000
+                           collect (list :name (format "tool-%06d" index)
+                                         :parameters '(:type "object"))))
+           (parser (nl-llm-toolcall-parser
+                    ">>>all >>>${recipient}"
+                    (list :format 'functionary-v3-2 :tools tools)))
+           (result (nl-llm-toolcall-parse parser ">>>tool-149999\n{" t)))
+      (nl-llm-toolcall-test-check "Functionary partial lookup handles 150,000 tools"
+        (and (equal "" (plist-get result :content))
+             (null (plist-get result :tool-calls)))))
     (let* ((template ">>>all >>>${recipient}")
            (required (nl-llm-toolcall-parser
                       template '(:tools ((:name "lookup") (:name "search"))
