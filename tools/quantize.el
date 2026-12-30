@@ -1803,6 +1803,9 @@ point behind target sizing."
   (nl-llm-quantize-validate-target-options options)
   (unless imatrix
     (error "--target-bpw/--target-size require an imatrix but none was provided"))
+  (let ((state-file (plist-get options :state-file)))
+    (when (and (stringp state-file) (not (string= state-file "")))
+      (nl-llm-quantize-validate-state-file state-file)))
   (let* ((matrix (if (stringp imatrix)
                      (nl-llm-quantize-read-imatrix-file imatrix) imatrix))
          (matrix-record (and (listp matrix)
@@ -5224,6 +5227,27 @@ process."
                                (when kv (list :kv-overrides (nreverse kv)))
                                (when threads (list :threads threads)))
               :overrides overrides :imatrix imatrix)))))
+
+(defun nl-llm-quantize-validate-state-file (path)
+  "Validate PATH like b13726's target checkpoint preflight.
+An absent explicit path is created exclusively and removed again; existing
+files must be readable. Empty PATH selects b13726's model-derived default and
+is left to the caller, which must compute the model identity first."
+  (unless (and (stringp path) (not (string= path "")))
+    (error "Explicit state path must be a nonempty string"))
+  (if (file-exists-p path)
+      (unless (condition-case nil
+                  (progn
+                    (with-temp-buffer
+                      (set-buffer-multibyte nil)
+                      (insert-file-contents-literally path nil 0 1))
+                    t)
+                (file-error nil))
+        (error "Cannot read state file %s" path))
+    (let ((coding-system-for-write 'binary))
+      (write-region "" nil path nil 'silent nil 'excl))
+    (delete-file path))
+  path)
 
 (defun nl-llm-quantize--split-path (prefix split-no split-count)
   "Return a path using b13726's `llama_split_path' rule.

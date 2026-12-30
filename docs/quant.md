@@ -883,9 +883,12 @@ behaviors:
 - `--state-file`: b13726 `src/src/llama-quant.cpp` creates/validates a
   model-ID-named `.bpw_state`, loads scored tensor choices, and saves them on
   interruption (`checkpoint_file`, `load_state`, `save_state`, and
-  `throw_if_aborted`). The Lisp target planner has no interruption callback
-  or resume-state representation, so parsing the option does not claim
-  checkpoint parity.
+  `throw_if_aborted`). Lisp now matches the explicit path preflight: it checks
+  existing files for readability and exclusively creates/removes a missing
+  path before target scoring (five path cases pass on both runtimes). The
+  model-ID hash, scored-candidate binary layout, cache load, and interrupt
+  save/resume flow remain unimplemented; the target planner has no interruption
+  callback or checkpoint-state representation yet.
 - `--keep-split`: the Lisp reader merges the shard tensor directories without
   copying payloads, and the writer partitions converted tensors back by input
   shard with b13726 split metadata. Output paths use `llama_split_path`,

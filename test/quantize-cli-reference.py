@@ -118,6 +118,31 @@ forms.append(f'(princ "quantize CLI argv PASS hand-cases={len(cases)} source-opt
 with tempfile.TemporaryDirectory(prefix="nl-quant-cli-") as directory:
     script = Path(directory) / "cli.el"
     script.write_text("\n".join(forms) + "\n")
+    state_script = Path(directory) / "state-path.el"
+    state_empty = Path(directory) / "state-empty"
+    state_data = Path(directory) / "state-data"
+    state_directory = Path(directory) / "state-directory"
+    missing_parent = Path(directory) / "missing" / "state"
+    state_empty.write_bytes(b"")
+    state_data.write_bytes(b"checkpoint")
+    state_directory.mkdir()
+    state_script.write_text("\n".join((
+        ";;; -*- lexical-binding: t; -*-",
+        "(require 'nl-llm-quantize-options)",
+        f'(let ((path {q(str(Path(directory) / "state-created"))})) '
+        ' (unless (and (equal (nl-llm-quantize-validate-state-file path) path) '
+        '              (not (file-exists-p path))) '
+        '   (error "absent state path preflight mismatch")))',
+        f'(unless (equal (nl-llm-quantize-validate-state-file {q(str(state_empty))}) {q(str(state_empty))}) '
+        '  (error "empty state file preflight mismatch"))',
+        f'(unless (equal (nl-llm-quantize-validate-state-file {q(str(state_data))}) {q(str(state_data))}) '
+        '  (error "existing state file preflight mismatch"))',
+        f'(dolist (path (list {q(str(state_directory))} {q(str(missing_parent))})) '
+        '  (unless (condition-case nil (progn (nl-llm-quantize-validate-state-file path) nil) '
+        '            (file-error t) (error t)) '
+        '    (error "invalid state path accepted: %s" path)))',
+        '(princ "state-file path preflight PASS cases=5\\n")',
+    )) + "\n")
     for label, runtime in (
         ("Emacs", [os.environ.get("EMACS", "emacs"), "-Q", "--batch"]),
         ("NeLisp", [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")), "-Q", "--batch"]),
@@ -125,3 +150,6 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-cli-") as directory:
         print(label, flush=True)
         subprocess.run(runtime + ["-L", str(ROOT / "lisp"), "-L", str(ROOT / "tools"),
                                   "-l", str(ROOT / "tools/quantize.el"), "-l", str(script)], check=True)
+        subprocess.run(runtime + ["-L", str(ROOT / "lisp"), "-L", str(ROOT / "tools"),
+                                  "-l", str(ROOT / "tools/quantize.el"), "-l",
+                                  str(state_script)], check=True)
