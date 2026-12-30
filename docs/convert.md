@@ -263,3 +263,6 @@ truthy and falsey hidden activations, and writer-call order.
 The `modify_tensors` override matches 1,328 generated cases through its BERT
 parent, checking classifier weight/bias rewrites when labels are present and
 unchanged delegation for other names.
+The ModernBERT decision-head metadata method matches 1,283 source executions,
+including optional length, temperature arrays, ordered option-specific keys,
+and the `:`/`-`/trailing `+` name normalization.

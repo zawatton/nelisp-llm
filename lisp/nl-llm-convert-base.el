@@ -482,6 +482,47 @@ called with the rewritten name, unchanged DATA, and BLOCK-ID."
   (nl-llm-convert-bert-modify-tensor-step
    name data block-id labels parent-transform))
 
+(defun nl-llm-convert-modernbert-decision-gguf-operations (hparams)
+  "Return b13726 ModernBertDecisionModel GGUF writer operations.
+Model the method's direct decision-head metadata calls from HPARAMS; the
+inherited ModernBERT operations are provided by the parent converter."
+  (let* ((decision (gethash "decision" hparams))
+         (temperatures (gethash "temperature" decision nil))
+         (by-options (gethash "temperature_by_options" decision nil))
+         (operations (list (list 'add_decision_type "laya")
+                           (list 'add_decision_block_count
+                                 (gethash "head_layers" decision))
+                           (list 'add_decision_max_head_tokens
+                                 (gethash "head_max_len" decision 256))))
+         (option-operations nil))
+    (dolist (name '("choice" "score" "noul"))
+      (when temperatures
+        (setq operations
+              (append operations
+                      (list (list 'add_decision_temperature name
+                                  (pop temperatures)))))))
+    (when (hash-table-p by-options)
+      (maphash
+       (lambda (name value)
+         (push (list 'add_decision_temperature
+                     (string-trim-right
+                      (replace-regexp-in-string
+                       "-" "_" (replace-regexp-in-string ":" "." name t t) t t)
+                      "+")
+                     value)
+               option-operations))
+       by-options))
+    (when (listp by-options)
+      (dolist (entry by-options)
+        (push (list 'add_decision_temperature
+                    (string-trim-right
+                     (replace-regexp-in-string
+                      "-" "_" (replace-regexp-in-string ":" "." (car entry) t t) t t)
+                     "+")
+                    (cdr entry))
+              option-operations)))
+    (append operations (nreverse option-operations))))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
