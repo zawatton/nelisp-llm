@@ -1561,6 +1561,11 @@ Return (INCLUDE HAS-PLE), using explicit `:false' for Python false values."
     (list (if (if ple-only is-ple (not is-ple)) t :false)
           (if found t :false))))
 
+(defun nl-llm-convert-map-fp8-weight-names (tensor-map name)
+  "Apply b13726 `ModelBase._map_fp8_weight_names' to NAME and TENSOR-MAP."
+  (let ((mapped (nl-llm-convert-tensor-name tensor-map name '(".weight"))))
+    (if mapped (list mapped) nil)))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 
