@@ -1350,9 +1350,8 @@ int main() {
                 case 11: schema = json{{"type", "array"},
                                        {"items", json{{"type", "array"},
                                            {"minItems", 1}, {"maxItems", bound},
-                                           {"items", json{{"anyOf", json::array({
-                                               json{{"type", "integer"}},
-                                               json{{"type", "string"}}})}}}}}}; break;
+                                           {"items", json{{"type", "integer"},
+                                               {"minimum", bound + 3}, {"maximum", bound + 8}}}}}}; break;
                 case 12: schema = json{{"anyOf", json::array({
                                           json{{"const", "ready"}},
                                           json{{"type", "integer"}, {"minimum", bound * 10 + 8},
