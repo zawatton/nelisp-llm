@@ -1526,9 +1526,39 @@ quality multiplier for `nl-llm-quantize-target-score-candidates'."
           (funcall f32 (+ (funcall f32 1.0) offset)))))))
 
 (defun nl-llm-quantize-target--f32-sqrt (value)
-  "Return float32 SQRT of finite VALUE."
-  (nl-llm-quantize--round-f32
-   (sqrt (nl-llm-quantize--round-f32 value))))
+  "Return correctly rounded float32 SQRT of nonnegative VALUE.
+Correct a possible double-rounding boundary by comparing the exact float32
+midpoint squared against VALUE."
+  (let* ((x (nl-llm-quantize--round-f32 value))
+         (candidate (nl-llm-quantize--round-f32 (sqrt x)))
+         (bits (nl-llm-ggml--float-to-f32-bits candidate)))
+    (cond
+     ((= x 0.0) 0.0)
+     ((< x 0.0) (error "Float32 square root requires a nonnegative value"))
+     ((= (* candidate candidate) x) candidate)
+     ((< (* candidate candidate) x)
+      (let* ((next-bits (1+ bits))
+             (next (aref (nl-llm-ggml-decode
+                          'f32 (nl-llm-quantize--gguf-pack-uint next-bits 4) 1)
+                         0))
+             (midpoint (* 0.5 (+ candidate next)))
+             (threshold (* midpoint midpoint)))
+        (cond ((> x threshold) next)
+              ((< x threshold) candidate)
+              ((= (% bits 2) 0) candidate)
+              (t next))))
+     (t
+      (let* ((previous-bits (1- bits))
+             (previous (aref (nl-llm-ggml-decode
+                              'f32 (nl-llm-quantize--gguf-pack-uint
+                                   previous-bits 4) 1)
+                             0))
+             (midpoint (* 0.5 (+ previous candidate)))
+             (threshold (* midpoint midpoint)))
+        (cond ((< x threshold) previous)
+              ((> x threshold) candidate)
+              ((= (% previous-bits 2) 0) previous)
+              (t candidate)))))))
 
 (defun nl-llm-quantize-target--f32-log (value)
   "Return glibc-compatible float32 natural logarithm of positive VALUE.
