@@ -2681,7 +2681,7 @@
                                 :enabled (:type "boolean")
                                 :optional-null (:type "null")
                                 :price (:type "number")
-                                :label (:type "string")
+                                :label (:type "string" :pattern "^[A-Z][0-9]$")
                                 :color (:enum ("red" "blue"))
                                 :mode (:enum (1 :false nil (:x 1) (2)))
                                 :choice (:anyOf ((:type "string") (:type "integer")))
@@ -2717,18 +2717,27 @@
                                         :function (list :name "special_function"
                                                         :parameters integer-schema))))))
              (grammar (nl-llm-toolcall-grammar typed-parser))
-             (expected nil))
+             (expected nil) (pattern-expected nil))
         (with-temp-buffer
           (insert-file-contents
            "test/fixtures/llama-b13726-harmony-xml-integer-grammar.txt")
           (setq expected (split-string (buffer-string) "\n" t)))
+        (with-temp-buffer
+          (insert-file-contents
+           "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
+          (setq pattern-expected (split-string (buffer-string) "\n" t)))
         (nl-llm-toolcall-test-check "Harmony XML scalar parameter grammar matches b13726"
           (and (cl-every (lambda (line) (string-match-p (regexp-quote line) grammar)) expected)
                (string-match-p "harmony-xml-parameter-0.*integer" grammar)
                (string-match-p "harmony-xml-parameter-1.*boolean" grammar)
                (string-match-p "harmony-xml-parameter-2.*null" grammar)
                (string-match-p "harmony-xml-parameter-3.*number" grammar)
-               (string-match-p "harmony-xml-parameter-4.*string" grammar)
+               (string-match-p "harmony-xml-parameter-4.*harmony-xml-parameter-value-4" grammar)
+               (cl-every (lambda (line) (member line pattern-expected))
+                         (cl-remove-if-not
+                          (lambda (line)
+                            (string-match-p "^harmony-xml-parameter-value-4 ::= " line))
+                          (split-string grammar "\n" t)))
                (string-match-p "harmony-xml-parameter-5.*harmony-xml-parameter-value-5" grammar)
                (string-match-p "harmony-xml-parameter-6.*harmony-xml-parameter-value-6" grammar)
                (string-match-p "harmony-xml-parameter-7.*harmony-xml-parameter-value-7" grammar)

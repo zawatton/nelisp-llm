@@ -248,4 +248,16 @@ int main() {
             }
         }
     }
+    auto pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-4",
+                        json{{"type", "string"}, {"pattern", "^[A-Z][0-9]$"}});
+    });
+    const auto pattern_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        pattern_parser.build_grammar(builder);
+    });
+    std::istringstream pattern_lines(pattern_grammar);
+    for (std::string line; std::getline(pattern_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-4", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
 }
