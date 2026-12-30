@@ -948,13 +948,18 @@ def reference_llama_bench_options(device_names):
             allowed = re.findall(r'\b(?:m|v|type)\s*==\s*"([^"]+)"', body)
         else:
             validator, allowed = None, []
+        vector_string_params = {"model", "hf_repo", "hf_file"}
+        value_transform = ("bench-string-list"
+                           if parameter in vector_string_params
+                           and "string_split<std::string>" in body else None)
         row = {"names": names, "argument_kind": "string" if takes_value else "void",
                "takes_value": takes_value, "value_count": 1,
                "value_hint": "VALUE" if takes_value else None,
                "value_hint_2": None, "parameter": parameter,
                "validator": validator,
                "allowed_values": allowed, "local_parser": True,
-               "value_range": None, "value_transform": None,
+               "value_range": None, "value_transform": value_transform,
+               "append_values": value_transform is not None,
                "numeric_kind": ("int" if validator == "bench-stoi" else None),
                "constant_assignments": [],
                "environment": None, "examples": ["LLAMA_EXAMPLE_BENCH"],
@@ -2192,6 +2197,8 @@ def main():
                   (let ((items (split-string validated "," nil)))
                     (if (and items (string-empty-p (car (last items))))
                         (butlast items) items)))))
+       ((equal (plist-get row :value-transform) "bench-string-list")
+        (split-string validated "," nil))
        ((member (plist-get row :value-transform)
                 '("scaled-lora" "scaled-control-vector"
                   "lora-list" "control-vector-list"

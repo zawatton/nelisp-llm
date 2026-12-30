@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Compare llama-bench string-vector parameters with its source parser."""
+
+import argparse
+import importlib.util
+import json
+import os
+import random
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+GENERATOR = ROOT / "test/generate-cli-options.py"
+SEEDS = (1047291, 1047591, 1047611, 1047731, 1047791,
+         739391, 999983, 31415927, 42424243, 20260713)
+
+
+def load_generator():
+    spec = importlib.util.spec_from_file_location("cli_option_generator", GENERATOR)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def source_rows(generator):
+    """Return deduplicated local string-vector options derived from llama-bench."""
+    options = generator.reference_llama_bench_options([])
+    rows = {}
+    for option in options.values():
+        if (option.get("value_transform") == "bench-string-list"
+                and option["parameter"] in ("model", "hf_file")
+                or option["parameter"] == "reps"):
+            rows[option["parameter"]] = option
+    return list(rows.values())
+
+
+def make_cases(rows, seed, count):
+    rng = random.Random(seed)
+    cases = []
+    def value_for(row):
+        values = (("0", "1", "5", "17", "-1", "2tail")
+                  if row["parameter"] == "reps" else
+                  ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9"))
+        return rng.choice(values)
+    for index in range(count):
+        shape = index % 6
+        row = rows[index % len(rows)] if shape == 0 else rng.choice(rows)
+        name = rng.choice(row["names"])
+        value = value_for(row)
+        if shape == 0:
+            argv = [name, value]
+        elif shape == 1:
+            alias = rng.choice(row["names"])
+            argv = [name, value, alias, value_for(row)]
+        elif shape == 2:
+            selected = rng.sample(rows, min(len(rows), 2))
+            argv = [token for item in selected for token in
+                    (rng.choice(item["names"]), value_for(item))]
+        elif shape == 3:
+            argv = [name, value, rng.choice(row["names"]), value_for(row),
+                    rng.choice(row["names"]), value_for(row)]
+        elif shape == 4:
+            argv = [name, value_for(row)]
+        else:
+            argv = [rng.choice(row["names"]), value_for(row)]
+        cases.append(argv)
+    return cases
+
+
+def compile_reference(directory, generator):
+    source = directory / "bench-params-probe.cpp"
+    binary = directory / "bench-params-probe"
+    source.write_text(r'''#define main llama_bench_original_main
+#include "__LLAMA_BENCH_SOURCE__"
+#undef main
+#include <iostream>
+#include <string>
+
+static std::string quote(const std::string & value) {
+    std::string out = "\"";
+    for (unsigned char ch : value) {
+        if (ch == '"' || ch == '\\') out += '\\';
+        if (ch < 0x20) return "\"\"";
+        out += static_cast<char>(ch);
+    }
+    return out + "\"";
+}
+static void emit(const std::vector<std::string> & values) {
+    std::cout << '[';
+    bool first = true;
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (!first) std::cout << ',';
+        first = false;
+        std::cout << quote(values[i]);
+    }
+    std::cout << ']';
+}
+int main(int argc, char ** argv) {
+    const cmd_params params = parse_cmd_params(argc, argv);
+    std::cout << "{\"model\":";
+    emit(params.model);
+    std::cout << ",\"hf_repo\":";
+    emit(params.hf_repo);
+    std::cout << ",\"hf_file\":";
+    emit(params.hf_file);
+    std::cout << ",\"reps\":" << params.reps << "}\n";
+}
+'''.replace("__LLAMA_BENCH_SOURCE__", str(
+        generator.DEFAULT_REF.parents[2] / "tools/llama-bench/llama-bench.cpp")),
+        encoding="utf-8")
+    reference = Path(os.environ["LLAMA_REF"])
+    command = ["g++", "-std=c++17", "-O1", "-DCPPHTTPLIB_OPENSSL_SUPPORT",
+               "-DGGML_BACKEND_SHARED", "-DGGML_SHARED", "-DGGML_USE_CPU",
+               "-DLLAMA_SHARED", "-DLLAMA_SUBPROCESS",
+               "-I" + str(reference / "common"),
+               "-I" + str(reference / "include"),
+               "-I" + str(reference / "ggml/include"), str(source),
+               "-L" + str(reference / "build/bin"),
+               "-Wl,-rpath," + str(reference / "build/bin"),
+               "-lllama-common", "-lllama", "-lggml", "-lggml-base",
+               "-o", str(binary)]
+    compiled = subprocess.run(command, text=True, capture_output=True)
+    if compiled.returncode:
+        raise SystemExit(compiled.stderr)
+    return binary
+
+
+def lisp_expression(cases):
+    def elisp_list(values):
+        return "(" + " ".join(json.dumps(value, ensure_ascii=True) for value in values) + ")"
+    encoded = "(" + " ".join(elisp_list(argv) for argv in cases) + ")"
+    return r'''(let ((cases 'CASE-DATA) (rows nil))
+  (dolist (argv cases)
+    (let ((parsed (condition-case nil
+                      (let ((standard-output
+                             (get-buffer-create " *bench-params-log*")))
+                        (nl-llm-args-parse argv "llama-bench"))
+                    (error nil))))
+      (push (if parsed
+                (list (or (plist-get parsed :model) [])
+                      (or (plist-get parsed :hf_repo) [])
+                      (or (plist-get parsed :hf_file) [])
+                      (or (plist-get parsed :reps) :json-false))
+              :json-false)
+            rows)))
+  (princ (json-encode (vconcat (nreverse rows)))))'''.replace("CASE-DATA", encoded)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runner", required=True)
+    parser.add_argument("--cases", type=int, default=1000)
+    parser.add_argument("--seeds", default=",".join(map(str, SEEDS)))
+    args = parser.parse_args()
+    generator = load_generator()
+    rows = source_rows(generator)
+    field_names = {name: row["parameter"] for row in rows for name in row["names"]}
+    total = mismatches = 0
+    with tempfile.TemporaryDirectory(prefix="llm-bench-params-") as temp:
+        directory = Path(temp)
+        binary = compile_reference(directory, generator)
+        for seed in map(int, args.seeds.split(",")):
+            cases = make_cases(rows, seed, args.cases)
+            expected = []
+            for argv in cases:
+                run = subprocess.run([str(binary), *argv], cwd=directory,
+                                     text=True, capture_output=True)
+                if not run.stdout.splitlines():
+                    raise SystemExit(f"reference parameter probe failed argv={argv!r} "
+                                     f"status={run.returncode} stderr={run.stderr[-500:]!r}")
+                try:
+                    expected.append(json.loads(run.stdout.splitlines()[-1]))
+                except json.JSONDecodeError:
+                    expected.append(None)
+            expression = lisp_expression(cases)
+            command = [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
+                       "--eval", "(require 'nl-llm-args)", "--eval", expression]
+            actual_run = subprocess.run(command, text=True, capture_output=True,
+                                        errors="replace", cwd=directory)
+            try:
+                actual = json.loads(actual_run.stdout)
+            except json.JSONDecodeError as error:
+                raise SystemExit("Lisp parameter probe failed: " +
+                                 f"returncode={actual_run.returncode} stdout=" +
+                                 actual_run.stdout[:250] + "...tail..." +
+                                 actual_run.stdout[-250:] + " stderr=" +
+                                 actual_run.stderr[-500:] + " " + str(error))
+            failures = []
+            for index, (want, got) in enumerate(zip(expected, actual)):
+                converted = ({"model": got[0], "hf_repo": got[1], "hf_file": got[2],
+                              "reps": got[3]}
+                             if isinstance(got, list) and len(got) == 4 else None)
+                active = {field_names[name] for name in cases[index] if name in field_names}
+                compared_want = ({key: want[key] for key in active} if want else None)
+                compared_got = ({key: converted[key] for key in active}
+                                if converted is not None else None)
+                if compared_want != compared_got:
+                    failures.append((index, cases[index], want, converted))
+            total += len(cases)
+            mismatches += len(failures)
+            print(f"bench_parameter_cases={len(cases)} seed={seed} mismatches={len(failures)}")
+            for failure in failures[:5]:
+                index, argv, want, got = failure
+                print(f"  case={index} argv={argv!r} expected={want!r} actual={got!r}")
+    print(f"bench_parameter_total={total} mismatches={mismatches}")
+    if mismatches:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

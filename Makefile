@@ -39,6 +39,7 @@ test-cli:
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-perplexity --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-imatrix --cases 1000
+	python3 test/random-cli-bench-params.py --runner $(EMACS) --cases 1000
 	python3 test/generate-cli-bench-json-arrays.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-args.el
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-cli.el
@@ -72,6 +73,7 @@ test-cli-nelisp:
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-perplexity --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-imatrix --cases 1000
+	python3 test/random-cli-bench-params.py --runner $(NELISP) --cases 1000
 	$(NELISP) --load test/cli-args-test.el
 	$(NELISP) --load test/openai-concurrency-test.el
 	$(NELISP) --load test/cli-front-test.el
