@@ -2324,7 +2324,7 @@ markers remain in content until their call can be parsed."
     (or (delete-dups names) '("ARG"))))
 
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
-  "Compile anchored PATTERN made of character classes and simple repeats.
+  "Compile anchored PATTERN made of literals, classes, dots, and repeats.
 Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
   (when (and (stringp pattern) (> (length pattern) 2)
              (eq (aref pattern 0) ?^)
@@ -2336,8 +2336,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                (class-end (and (eq character ?\[)
                                (string-match "]" pattern cursor)))
                (class-valid (and class-end (< class-end limit)))
+               (dot (eq character ?.))
                (atom-end (if class-valid
                              (1+ class-end)
+                           (if dot
+                               (1+ cursor)
                            (let ((end cursor))
                              (while (and (< end limit)
                                          (not (memq (aref pattern end)
@@ -2348,8 +2351,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                   '(?* ?+ ?\? ?{ ?} ?\( ?\) ?| ?^ ?$))))
                                    (setq end (1+ end))
                                  (setq end limit)))
-                             end)))
+                             end))))
                (atom (cond (class-valid (substring pattern cursor atom-end))
+                           (dot "dot")
                            ((and (> atom-end cursor) (not (eq character ?\[)))
                             (funcall quote (substring pattern cursor atom-end)))))
                (next atom-end)
@@ -2398,6 +2402,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                        (push (format "%s ::= %s\n" rule-name atom) rules)
                        (push (concat rule-name quantifier) pieces))
                       (t (push (concat atom quantifier) pieces)))
+            (when (and dot (not (member "dot ::= [^\\x0A\\x0D]\n" rules)))
+              (push "dot ::= [^\\x0A\\x0D]\n" rules))
             (setq index (1+ index) cursor next))))
       (when (and valid (= cursor limit) (> index 0))
         (concat name " ::= " (funcall quote "\"") " ("

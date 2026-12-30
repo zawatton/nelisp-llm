@@ -296,4 +296,17 @@ int main() {
         if (line.rfind("harmony-xml-pattern-literal ::= ", 0) == 0)
             std::cout << "literal\t" << line << '\n';
     }
+    auto dot_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-dot",
+                        json{{"type", "string"}, {"pattern", "^a.b$"}});
+    });
+    const auto dot_pattern_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        dot_pattern_parser.build_grammar(builder);
+    });
+    std::istringstream dot_pattern_lines(dot_pattern_grammar);
+    for (std::string line; std::getline(dot_pattern_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-dot ::= ", 0) == 0 ||
+            line.rfind("dot ::= ", 0) == 0)
+            std::cout << "dot\t" << line << '\n';
+    }
 }
