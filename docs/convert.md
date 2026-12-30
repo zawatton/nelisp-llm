@@ -735,3 +735,8 @@ While checking its zero-valued epsilon, I fixed the shared Python-truthiness
 helper to treat floating-point zero as false. Its source-AST oracle checks
 defaults, aliases, invalid inner sizes, and 1,280 seeded layouts; all 1,286
 cases pass on Emacs and NeLisp.
+
+The Plamo writer now ports its fixed context and KV-head count with the b13726
+required embedding, FFN, head-count, and RMS norm keys. Its source-AST oracle
+checks each required-key failure and 1,280 seeded configurations; all 1,288
+cases pass on Emacs and NeLisp.
