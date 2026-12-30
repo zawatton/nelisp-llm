@@ -280,3 +280,6 @@ encoder config and either or both decision config files.
 The decision model's `systemone` template method matches 1,282 source executions
 for Laya and Julia variants and tokenizer-provided class, separator, and mask
 tokens.
+The decision `set_vocab` override is ported as writer operations and matches
+1,282 reference runs, including the temporary tokenizer directory behavior's
+resulting GPT-2 vocabulary call, token type count, and full template payload.

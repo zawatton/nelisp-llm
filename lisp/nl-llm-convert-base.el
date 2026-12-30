@@ -596,6 +596,24 @@ JULIA-P selects the Julia decision option rendering branch."
             "{% for o in options %}" mask-token " " option "{% endfor %}"
             separator-token state separator-token)))
 
+(defun nl-llm-convert-modernbert-decision-vocab-operations (tokenizer-config
+                                                             architecture)
+  "Return b13726 ModernBertDecisionModel.set_vocab writer operations.
+TOKENIZER-CONFIG supplies its class, separator, and mask token values;
+ARCHITECTURE selects the Julia or Laya template branch."
+  (let ((template (make-hash-table :test 'equal)))
+    (puthash "name" "systemone" template)
+    (puthash "template"
+             (nl-llm-convert-modernbert-decision-template
+              (gethash "cls_token" tokenizer-config)
+              (gethash "sep_token" tokenizer-config)
+              (gethash "mask_token" tokenizer-config)
+              (equal architecture "JuliaDecisionModel"))
+             template)
+    (append (nl-llm-convert-modernbert-vocab-operations)
+            (list (list 'add_token_type_count 3)
+                  (list 'add_chat_template (list template))))))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
