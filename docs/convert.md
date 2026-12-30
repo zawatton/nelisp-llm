@@ -632,3 +632,8 @@ The CodeShell model override now emits the b13726 GGUF parameter sequence,
 including its fixed FFN multiplier and linear RoPE parameters. Its source-AST
 oracle checks missing-key errors and 1,280 seeded valid hparam sets; all 1,288
 cases pass on Emacs and NeLisp.
+
+The Maincoder override now appends `rope.dimension_count` only when `head_dim`
+is present and non-null, retaining false and zero as values and preserving
+inherited writer calls. The source-AST oracle checks 11 named states and 960
+seeded hparam/parent-call combinations; all 971 cases pass on both runtimes.
