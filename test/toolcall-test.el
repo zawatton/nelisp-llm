@@ -810,6 +810,12 @@
     (nl-llm-toolcall-test-check "PEG repeat boundary"
       (= 4 (plist-get (nl-llm-peg-parse (nl-llm-peg-one-or-more
                                          (nl-llm-peg-chars "0-9")) "1234x") :end)))
+    (let* ((input (make-string 150000 ?a))
+           (result (nl-llm-peg-parse
+                    (nl-llm-peg-repeat (nl-llm-peg-chars "a-z") 1 nil) input)))
+      (nl-llm-toolcall-test-check "PEG cached character class scans 150,000 chars"
+        (and (eq 'success (plist-get result :status))
+             (= 150000 (plist-get result :end)))))
     (let* ((token (nl-llm-peg-tag 'item (nl-llm-peg-literal "x")))
            (input (make-string 5000 ?x))
            (repeat-result (nl-llm-peg-parse (nl-llm-peg-repeat token 5000 5000) input))

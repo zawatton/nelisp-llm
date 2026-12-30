@@ -2007,7 +2007,9 @@ plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
 (defun nl-llm-peg-chars (classes &optional min max)
   "Match characters in CLASSES, MIN to MAX times.
 CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
-  (nl-llm-peg--parser 'chars (list classes (if (null min) 1 min) max)))
+  (nl-llm-peg--parser 'chars
+                      (list classes (if (null min) 1 min) max
+                            (concat "[" classes "]"))))
 
 (defun nl-llm-peg--result (status start end &optional nodes partial)
   (list :status status :start start :end end :nodes nodes :partial partial))
@@ -2116,8 +2118,8 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
            (while (and (< end length) (memq (aref text end) '(32 9 10 13))) (setq end (1+ end)))
            (nl-llm-peg--result 'success pos end)))
         ('chars
-         (let* ((class (nth 0 args)) (minimum (nth 1 args)) (maximum (nth 2 args))
-                (end pos) (regexp (concat "[" class "]")))
+         (let* ((minimum (nth 1 args)) (maximum (nth 2 args))
+                (end pos) (regexp (nth 3 args)))
            (while (and (< end length) (or (null maximum) (< (- end pos) maximum))
                        (string-match-p regexp (char-to-string (aref text end))))
              (setq end (1+ end)))
