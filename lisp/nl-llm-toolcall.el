@@ -4898,7 +4898,7 @@ Follow b13726 schema-node precedence so shadowed keywords remain ignored."
                                         (funcall quote "]")))))
             (let ((space-rule "space ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n"))
               (unless (member space-rule rules) (push space-rule rules)))))
-        (when (and (equal type "string")
+        (when (and (equal type "string") (null pattern)
                    (or (> min-length 0) (/= max-length 2147483647)))
           (let* ((max-length (max min-length max-length))
                  (has-max (/= max-length 2147483647))

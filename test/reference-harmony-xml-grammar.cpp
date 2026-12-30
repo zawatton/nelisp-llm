@@ -97,6 +97,75 @@ static common_json random_schema(std::mt19937 & rng, int depth) {
     }
 }
 
+static common_json random_composed_schema(std::mt19937 & rng, int shape) {
+    using json = common_json;
+    const json left = random_schema(rng, 1);
+    const json right = random_schema(rng, 1);
+    switch (shape % 8) {
+        case 0: {
+            json schema = json::object();
+            schema["type"] = "array";
+            schema["items"] = json{{(shape % 2 == 0 ? "anyOf" : "oneOf"), json::array({left, right})}};
+            return schema;
+        }
+        case 1: {
+            json array_branch = json::object();
+            array_branch["type"] = "array";
+            array_branch["items"] = left;
+            json object_branch = json::object();
+            object_branch["type"] = "object";
+            object_branch["properties"] = json{{"value", right}};
+            json schema = json::object();
+            schema["type"] = "object";
+            schema["properties"] = json{{"payload", json{{"oneOf", json::array({array_branch, object_branch})}}}};
+            schema["required"] = json::array({"payload"});
+            return schema;
+        }
+        case 2: {
+            json schema = json::object();
+            schema["type"] = "object";
+            schema["additionalProperties"] = json{{"anyOf", json::array({left, right})}};
+            return schema;
+        }
+        case 3: {
+            json integer_a{{"type", "integer"}, {"minimum", -5}, {"maximum", 8}};
+            json integer_b{{"type", "integer"}, {"minimum", 0}, {"maximum", 5}};
+            json schema = json::object();
+            schema["allOf"] = json::array({integer_a, integer_b});
+            return schema;
+        }
+        case 4: {
+            json schema = json::object();
+            schema["type"] = "array";
+            schema["prefixItems"] = json::array({left, json{{"anyOf", json::array({left, right})}}});
+            return schema;
+        }
+        case 5: {
+            json schema = json::object();
+            schema["type"] = json::array({"string", "integer"});
+            schema["oneOf"] = json::array({left, right});
+            return schema;
+        }
+        case 6: {
+            json empty_object{{"type", "object"}, {"properties", json::object()},
+                              {"additionalProperties", false}};
+            json schema = json::object();
+            schema["type"] = "object";
+            schema["properties"] = json{{"payload", json{{"type", "array"}, {"items", empty_object}}}};
+            return schema;
+        }
+        default: {
+            json schema = json::object();
+            schema["type"] = "string";
+            schema["format"] = "uuid";
+            schema["pattern"] = "^[a-z]{1,3}$";
+            schema["minLength"] = 1;
+            schema["maxLength"] = 3;
+            return schema;
+        }
+    }
+}
+
 int main() {
     using json = common_json;
     std::set<std::string> emitted;
@@ -1810,6 +1879,27 @@ int main() {
                       << hex_text(schema.dump()) << '\t'
                       << hex_text(selected.empty() ? "-" : selected) << '\n';
         }
+    }
+    int composed_index = 0;
+    for (const uint32_t seed : fuzz_seeds) {
+        std::mt19937 rng(seed ^ 0x9e3779b9U);
+        const json schema = random_composed_schema(rng, composed_index++);
+        const std::string name = "harmony-xml-parameter-value-random";
+        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), name, schema);
+        });
+        const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+            parser.build_grammar(builder);
+        });
+        std::istringstream grammar_lines(grammar);
+        std::string selected;
+        for (std::string line; std::getline(grammar_lines, line);) {
+            if (line.rfind(name + " ::= ", 0) == 0 || line.rfind(name + "-", 0) == 0)
+                selected += line + '\n';
+        }
+        std::cout << "schema-random\t" << seed << '\t' << (200 + composed_index - 1) << '\t'
+                  << hex_text(schema.dump()) << '\t'
+                  << hex_text(selected.empty() ? "-" : selected) << '\n';
     }
     const json nested_invalid_count{{"type", "object"},
         {"properties", json{{"value", json{{"type", "object"},
