@@ -2682,6 +2682,48 @@ values follow Python key ordering, including mixed int/str comparison errors."
       (setq result (replace-regexp-in-string "language_model\\." "" result t)))
     result))
 
+(defun nl-llm-convert-afmoe-modify-step
+    (state data name block-id block-count n-experts parent-transform)
+  "Apply one b13726 AfmoeModel.modify_tensors input using mutable STATE.
+
+Cache merged expert projections until all experts' gate, up, and down weights
+for a block are present. PARENT-TRANSFORM processes each completed merged
+tensor and receives NAME, DATA, and BLOCK-ID."
+  (if (not (string-match-p "mlp\\.experts" name))
+      (funcall parent-transform name data block-id)
+    (unless (and (integerp block-id) (>= block-id 0) (< block-id block-count))
+      (error "IndexError: list index out of range"))
+    (let ((bucket (or (gethash block-id state)
+                      (let ((new (make-hash-table :test 'equal)))
+                        (puthash block-id new state) new))))
+      (puthash name data bucket)
+      (if (< (hash-table-count bucket) (* n-experts 3))
+          nil
+        (let (outputs)
+          (dolist (projection '("gate_proj" "up_proj" "down_proj"))
+            (let (tensors)
+              (dotimes (expert-id n-experts)
+                (let ((expert-name
+                       (format "model.layers.%d.mlp.experts.%d.%s.weight"
+                               block-id expert-id projection)))
+                  (unless (gethash expert-name bucket)
+                    (error "KeyError: '%s'" expert-name))
+                  (push (gethash expert-name bucket) tensors)
+                  (remhash expert-name bucket)))
+              (let* ((tensors (nreverse tensors))
+                     (shape (nl-llm-convert--nested-shape (car tensors)))
+                     (merged (nl-llm-convert--reshape-list
+                              (apply #'append
+                                     (mapcar #'nl-llm-convert--flatten-list tensors))
+                              (cons n-experts shape)))
+                     (merged-name
+                      (format "model.layers.%d.mlp.experts.%s.weight"
+                              block-id projection)))
+                (setq outputs
+                      (append outputs
+                              (funcall parent-transform merged-name merged block-id))))))
+          outputs)))))
+
 (cl-defun nl-llm-convert-bert-vocab-operations
     (tokens token-types pre-tokenizer
             &optional (type-vocab-size nil type-vocab-size-p))

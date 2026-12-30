@@ -534,3 +534,9 @@ correction rewrites. Its source-executed MRO oracle checks 10 named cases and
 512 seeded names on both runtimes. The Afmoe class remains open in the model
 coverage table until its expert tensor merge and inherited parameter mapping
 are ported and proved.
+The Afmoe expert tensor buffer now waits for all expert gate, up, and down
+weights, stacks each projection in expert index order, and forwards the three
+merged tensors through the base transformation callback. Its direct method
+oracle compares 5 named scenarios and 128 seeded block, shape, and arrival-order
+cases on both runtimes. The Afmoe class stays open until its inherited parameter
+mapping and full-model output parity are covered.
