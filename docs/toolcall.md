@@ -208,6 +208,7 @@ than writing expected output by hand.
 | 148 | Harmony XML generic array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Unconstrained arrays route through the reference's recursive generic `value`, `object`, and `array` productions |
 | 149 | Harmony XML object properties containing integer arrays (`common/json-schema-to-grammar.cpp`) | Pass | A nested optional object property contains the required bounded integer-array rule and matches the reference tree |
 | 150 | Harmony XML object properties containing enum arrays (`common/json-schema-to-grammar.cpp`) | Pass | Nested object fields recurse into the array's named enum item production exactly as emitted by the reference |
+| 151 | Harmony XML object properties containing constant arrays (`common/json-schema-to-grammar.cpp`) | Pass | A nested object field's array item is the reference constant production, with optional array contents and exact rule names |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

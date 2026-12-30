@@ -2852,7 +2852,13 @@
                                                        (:details (:type "object"
                                                                  :properties
                                                                  (:colors (:type "array"
-                                                                          :items (:enum ("red" "blue"))))))))))
+                                                                          :items (:enum ("red" "blue")))))))
+                                :nested-const-array (:type "object"
+                                                        :properties
+                                                        (:details (:type "object"
+                                                                  :properties
+                                                                  (:states (:type "array"
+                                                                           :items (:const "ready")))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
