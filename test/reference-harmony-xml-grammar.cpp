@@ -1658,4 +1658,22 @@ int main() {
                       << hex_text(schema.dump()) << '\t' << hex_text(selected) << '\n';
         }
     }
+    {
+        const json schema{{"type", "object"},
+                          {"properties", json{{"value", json{{"type", "string"},
+                                                               {"format", 1}}}}}};
+        std::string reference_error;
+        try {
+            auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+                return p.schema(p.json(), "schema-error", schema);
+            });
+            (void) build_grammar([&](const common_grammar_builder & builder) {
+                parser.build_grammar(builder);
+            });
+        } catch (const std::exception & error) {
+            reference_error = error.what();
+        }
+        std::cout << "schema-error\t" << hex_text(schema.dump()) << '\t'
+                  << hex_text(reference_error) << '\n';
+    }
 }

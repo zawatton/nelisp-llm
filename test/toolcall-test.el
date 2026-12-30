@@ -522,39 +522,53 @@
       (while (not (eobp))
         (let* ((fields (split-string (buffer-substring-no-properties
                                       (line-beginning-position) (line-end-position)) "\t"))
-               (seed (nth 1 fields))
-               (schema-json (nl-llm-toolcall-test-unhex (nth 3 fields)))
-               (reference (nl-llm-toolcall-test-unhex (nth 4 fields)))
+               (schema-error-case (equal (car fields) "schema-error"))
+               (seed (if schema-error-case "schema-error" (nth 1 fields)))
+               (schema-json
+                (nl-llm-toolcall-test-unhex
+                 (if schema-error-case (nth 1 fields) (nth 3 fields))))
+               (reference
+                (nl-llm-toolcall-test-unhex
+                 (if schema-error-case (nth 2 fields) (nth 4 fields))))
                (schema (json-parse-string schema-json :object-type 'plist
                                           :array-type 'list :null-object nil
                                           :false-object :false))
-               (parser
-                (nl-llm-toolcall-parser
-                 "<|constrain|>xml <rfl:parameter name=\"value\">"
-                 (list :tools
-                       (list (list :type "function"
-                                   :function
-                                   (list :name "random_schema_function"
-                                         :parameters
-                                         (list :type "object"
-                                               :properties (list :value schema))))))))
-               (actual (nl-llm-toolcall-grammar parser))
+               (parameters
+                (if schema-error-case
+                    schema
+                  (list :type "object" :properties (list :value schema))))
+               (actual
+                (condition-case error-data
+                    (nl-llm-toolcall-grammar
+                     (nl-llm-toolcall-parser
+                      "<|constrain|>xml <rfl:parameter name=\"value\">"
+                      (list :tools
+                            (list (list :type "function"
+                                        :function
+                                        (list :name "random_schema_function"
+                                              :parameters parameters))))))
+                  (error (error-message-string error-data))))
                (reference-rules
-                (sort (cl-remove-if-not
-                       (lambda (line) (string-prefix-p prefix line))
-                       (mapcar (lambda (line)
-                                 (replace-regexp-in-string
-                                  "harmony-xml-parameter-value-random" prefix line t t))
-                               (split-string reference "\n" t)))
-                      #'string<))
+                (and (not schema-error-case)
+                     (sort (cl-remove-if-not
+                            (lambda (line) (string-prefix-p prefix line))
+                            (mapcar (lambda (line)
+                                      (replace-regexp-in-string
+                                       "harmony-xml-parameter-value-random" prefix line t t))
+                                    (split-string reference "\n" t)))
+                           #'string<)))
                (actual-rules
-                (sort (cl-remove-if-not
-                       (lambda (line) (string-prefix-p prefix line))
-                       (split-string actual "\n" t))
-                      #'string<)))
-          (cl-pushnew seed seeds :test #'equal)
+                (and (not schema-error-case)
+                     (sort (cl-remove-if-not
+                            (lambda (line) (string-prefix-p prefix line))
+                            (split-string actual "\n" t))
+                           #'string<))))
+          (unless schema-error-case
+            (cl-pushnew seed seeds :test #'equal))
           (setq count (1+ count))
-          (unless (equal reference-rules actual-rules)
+          (unless (if schema-error-case
+                      (equal reference actual)
+                    (equal reference-rules actual-rules))
             (setq mismatches (1+ mismatches))
             (when (<= mismatches 8)
               (princ (format "Harmony XML schema mismatch seed=%s case=%s\n%s\n%s\n"
@@ -563,7 +577,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "Harmony XML schema differential seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 7) (= count 287) (= mismatches 0))))
+    (and (= (length seeds) 7) (= count 288) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
