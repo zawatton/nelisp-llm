@@ -2828,6 +2828,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (value-items (and (listp additional) (plist-get additional :items)))
              (value-item-type (and (listp value-items)
                                    (plist-get value-items :type)))
+             (value-item-properties (and (listp value-items)
+                                         (plist-get value-items :properties)))
              (value-item-const-p (and (listp value-items)
                                       (plist-member value-items :const)))
              (value-item-const (and (listp value-items)
@@ -2942,11 +2944,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (when (and (equal value-schema "array") value-items)
           (let* ((item-value
                   (if (or value-item-const-p value-item-enum value-item-union
+                          (and (equal value-item-type "object") value-item-properties)
                           (and (equal value-item-type "string")
                                (or value-item-pattern (> value-item-min-length 0)
                                    (/= value-item-max-length 2147483647))))
                       (concat value-name "-item")
-                    (cond ((equal value-item-type "integer") "integer")
+                    (cond ((and (equal value-item-type "object") value-item-properties)
+                           (concat value-name "-item"))
+                          ((equal value-item-type "integer") "integer")
                           ((equal value-item-type "number") "number")
                           ((equal value-item-type "boolean") "boolean")
                           ((equal value-item-type "null") "null")
@@ -3021,6 +3026,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                               (if has-maximum (number-to-string maximum) ""))))))
                 (push (format "%s ::= %s %s %s\n" item-value
                               (funcall quote "\"") repeat (funcall quote "\"")) rules)))
+            (when (and (equal value-item-type "object") value-item-properties)
+              (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
+                             value-items item-value quote)))
+                (dolist (line (car nested)) (push line rules))
+                (setq types (append (cdr nested) types))))
             (push (format "%s ::= %s space %s space %s\n"
                           value-name (funcall quote "[") items-rule (funcall quote "]"))
                   rules)))
