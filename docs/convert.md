@@ -406,6 +406,13 @@ matches 80 reference cases on both runtimes.
 The BailingMoeV3 `set_vocab` override delegates to GPT-2 vocabulary setup;
 32 extracted-source calls confirm the operation and return behavior on both
 runtimes.
+The quantization-state slice of `ModelBase.prepare_tensors` now resolves
+`hf_quant_config.json` fallback values, detects global, grouped, and per-layer
+NVFP4, records the original and effective quantization algorithms, and maps
+quantized source module parents through filtered tensor names. Its generator
+extracts and runs the corresponding statements from b13726; 518 varied cases
+pass on both Emacs and NeLisp. Tensor repacking, KV cache scale setup, FP8
+conversion, and the rest of `prepare_tensors` remain unimplemented.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.
@@ -456,8 +463,7 @@ runtimes.
 The first `ModelBase.prepare_tensors` FP8 gate now loads every `*.weight` dtype,
 checks the two float8 source dtypes, and raises the exact missing-scale error
 unless one of the four b13726 scale names exists. 520 source-executed cases
-pass on Emacs and NeLisp; the later NVFP4 and quantization-state stages remain
-separate work items.
+pass on Emacs and NeLisp.
 The next `ModelBase.prepare_tensors` helper now detects NVFP4 compressed-tensors
 formats from global and mixed-precision group metadata. Its b13726 method
 executes against 5 named cases and 512 seeded configs; all 517 pass on both
