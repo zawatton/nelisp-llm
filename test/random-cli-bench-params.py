@@ -34,7 +34,8 @@ def source_rows(generator):
              and option["parameter"] in ("model", "hf_file"))
                 or option["parameter"] == "reps"
                 or transform in ("bench-int-range", "bench-int-range-negative",
-                                 "bench-enum-csv", "bench-kv-type-csv")):
+                                 "bench-enum-csv", "bench-kv-type-csv",
+                                 "bench-pg-pair")):
             rows[option["parameter"]] = option
     return list(rows.values())
 
@@ -54,6 +55,8 @@ def make_cases(rows, seed, count):
             allowed = row.get("allowed_values", [])
             values = tuple(allowed) + tuple(
                 f"{left},{right}" for left, right in zip(allowed, allowed[1:]))
+        elif transform == "bench-pg-pair":
+            values = ("0,0", "1,2", "3,5", "10,20")
         else:
             values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
@@ -139,7 +142,12 @@ int main(int argc, char ** argv) {
     std::cout << ",\"n_gpu_layers\":"; emit(params.n_gpu_layers);
     std::cout << ",\"n_cpu_moe\":"; emit(params.n_cpu_moe);
     std::cout << ",\"main_gpu\":"; emit(params.main_gpu);
-    std::cout << ",\"type_k\":[";
+    std::cout << ",\"n_pg\":[";
+    for (size_t i = 0; i < params.n_pg.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << '[' << params.n_pg[i].first << ',' << params.n_pg[i].second << ']';
+    }
+    std::cout << "],\"type_k\":[";
     for (size_t i = 0; i < params.type_k.size(); ++i) {
         if (i) std::cout << ',';
         std::cout << std::quoted(ggml_type_name(params.type_k[i]));
@@ -212,6 +220,7 @@ def lisp_expression(cases):
                       (or (plist-get parsed :n_gpu_layers) [])
                       (or (plist-get parsed :n_cpu_moe) [])
                       (or (plist-get parsed :main_gpu) [])
+                      (or (plist-get parsed :n_pg) [])
                       (or (plist-get parsed :type_k) [])
                       (or (plist-get parsed :type_v) [])
                       (or (plist-get parsed :split_mode) [])
@@ -266,7 +275,7 @@ def main():
                 field_order = ("model", "hf_repo", "hf_file", "reps", "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
-                               "type_k", "type_v", "split_mode", "load_mode",
+                               "n_pg", "type_k", "type_v", "split_mode", "load_mode",
                                "lazy_mode")
                 converted = (dict(zip(field_order, got))
                              if isinstance(got, list) and len(got) == len(field_order)

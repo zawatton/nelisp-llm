@@ -957,6 +957,8 @@ def reference_llama_bench_options(device_names):
             value_transform = "bench-enum-csv"
         elif validator == "bench-kv-type" and "string_split<std::string>" in body:
             value_transform = "bench-kv-type-csv"
+        elif validator == "bench-pg":
+            value_transform = "bench-pg-pair"
         elif "parse_int_range" in body:
             value_transform = ("bench-int-range-negative" if "allow_negative" in body
                                else "bench-int-range")
@@ -2214,6 +2216,8 @@ def main():
        ((member (plist-get row :value-transform)
                 '("bench-enum-csv" "bench-kv-type-csv"))
         (split-string validated "," nil))
+       ((equal (plist-get row :value-transform) "bench-pg-pair")
+        (vconcat (mapcar #'string-to-number (split-string validated "," nil))))
        ((member (plist-get row :value-transform)
                 '("bench-int-range" "bench-int-range-negative"))
         (unless (fboundp 'nl-llm-cli-bench-parse-int-range)
