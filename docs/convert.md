@@ -180,3 +180,7 @@ values, then emits the inherited BERT writer calls.
 The DistilBERT tensor filter now matches 1,295 generated method executions,
 including `distilbert.` removal, vocabulary head drops, BERT gamma/beta
 normalization, and inherited TextModel multimodal exclusions.
+
+DistilBERT's `set_gguf_parameters` override matches 128 source-executed
+cases. It emits the fixed `1e-12` layer norm epsilon before the inherited
+BERT causal-attention and pooling metadata calls.

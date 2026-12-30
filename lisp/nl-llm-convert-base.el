@@ -307,6 +307,11 @@ remaining names through the BERT and TextModel filters."
     (nl-llm-convert-bert-filter-tensor-name
      name #'nl-llm-convert-filter-text-tensor-name)))
 
+(defun nl-llm-convert-distilbert-gguf-operations ()
+  "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
+  (cons (list 'add_layer_norm_eps 1e-12)
+        (nl-llm-convert-bert-gguf-operations nil nil)))
+
 (defun nl-llm-convert-bert-modify-tensor-step (name data block-id labels
                                                     parent-transform)
   "Apply BertModel.modify_tensors' classifier rename and parent delegation.
