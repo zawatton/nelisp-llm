@@ -61,7 +61,8 @@ def main():
             r"\{0x([0-9A-Fa-f]+),\s*0x([0-9A-Fa-f]+)\}", section)]
         categories = {"letter": 0x0004, "digit": 0x0002, "decimal": 0x2000,
                       "mark": 0x0010, "punct": 0x0020, "symbol": 0x0040,
-                      "control": 0x0080}
+                      "control": 0x0080, "lowercase": 0x0200,
+                      "uppercase": 0x0400, "titlecase": 0x1000}
         generated = {key: [] for key in categories}
         for index, (start, flags) in enumerate(boundaries):
             end = boundaries[index + 1][0] - 1 if index + 1 < len(boundaries) else 0x10ffff
@@ -75,6 +76,9 @@ def main():
                                   generated["decimal"])
         mark, punct = generated["mark"], generated["punct"]
         symbol, control = generated["symbol"], generated["control"]
+        lowercase = generated["lowercase"]
+        uppercase = generated["uppercase"]
+        titlecase = generated["titlecase"]
         section = source.split("unicode_set_whitespace =", 1)[1].split("};", 1)[0]
         points = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]+)", section)]
         space = []
@@ -95,6 +99,9 @@ def main():
         punct = ranges(lambda c: unicodedata.category(chr(c)).startswith("P"))
         symbol = ranges(lambda c: unicodedata.category(chr(c)).startswith("S"))
         control = ranges(lambda c: unicodedata.category(chr(c)) in {"Cc", "Cf", "Co", "Cs"})
+        lowercase = ranges(lambda c: unicodedata.category(chr(c)) == "Ll")
+        uppercase = ranges(lambda c: unicodedata.category(chr(c)) == "Lu")
+        titlecase = ranges(lambda c: unicodedata.category(chr(c)) == "Lt")
         space = ranges(lambda c: chr(c).isspace())
         nfd = nfd_ranges()
         provenance = "Python unicodedata " + unicodedata.unidata_version
@@ -109,6 +116,9 @@ def main():
                        vector("nl-llm-unicode-punct-ranges", punct),
                        vector("nl-llm-unicode-symbol-ranges", symbol),
                        vector("nl-llm-unicode-control-ranges", control),
+                       vector("nl-llm-unicode-lowercase-ranges", lowercase),
+                       vector("nl-llm-unicode-uppercase-ranges", uppercase),
+                       vector("nl-llm-unicode-titlecase-ranges", titlecase),
                        vector("nl-llm-unicode-space-ranges", space),
                        mapped_vector("nl-llm-unicode-nfd-ranges", nfd)))
         + "\n\n(defun nl-llm-unicode--in-ranges-p (c ranges)\n"
@@ -145,6 +155,12 @@ def main():
         + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-control-ranges))\n\n"
         + "(defun nl-llm-unicode-space-p (c)\n  \"Return non-nil for Unicode whitespace C.\"\n"
         + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-space-ranges))\n\n"
+        + "(defun nl-llm-unicode-lowercase-p (c)\n  \"Return non-nil for a Unicode lowercase letter C.\"\n"
+        + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-lowercase-ranges))\n\n"
+        + "(defun nl-llm-unicode-uppercase-p (c)\n  \"Return non-nil for a Unicode uppercase letter C.\"\n"
+        + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-uppercase-ranges))\n\n"
+        + "(defun nl-llm-unicode-titlecase-p (c)\n  \"Return non-nil for a Unicode titlecase letter C.\"\n"
+        + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-titlecase-ranges))\n\n"
         + "(provide 'nl-llm-unicode-data)\n;;; nl-llm-unicode-data.el ends here\n",
         encoding="utf-8")
 

@@ -132,17 +132,37 @@ elif pre_matrix:
                     by_name.get("ggml-vocab-gpt-2.gguf")]
     if any(base is None for base in matrix_bases):
         raise RuntimeError("pre-matrix needs Qwen2, Llama BPE, and GPT-2 vocabs")
-    jobs = [(base, {"tokenizer.ggml.pre": pre})
+    selected_pre = os.environ.get("LLM_TOKENIZER_PRE_MATRIX_PRE")
+    if selected_pre:
+        if selected_pre not in pres:
+            raise RuntimeError("pre-matrix pre-tokenizer not found: " + selected_pre)
+        pres = [selected_pre]
+    selected_base = os.environ.get("LLM_TOKENIZER_PRE_MATRIX_BASE")
+    if selected_base:
+        if selected_base not in by_name:
+            raise RuntimeError("pre-matrix base not found: " + selected_base)
+        matrix_bases = [base for base in matrix_bases
+                        if Path(base).name == selected_base]
+    matrix_overrides = {}
+    for item in os.environ.get("LLM_TOKENIZER_PRE_MATRIX_FLAGS", "").split(","):
+        if not item:
+            continue
+        name, value = item.split("=", 1)
+        if value not in ("0", "1"):
+            raise RuntimeError("pre-matrix boolean must be 0 or 1: " + item)
+        matrix_overrides["tokenizer.ggml." + name] = value == "1"
+    jobs = [(base, {"tokenizer.ggml.pre": pre, **matrix_overrides})
             for base in matrix_bases for pre in pres]
-    flag_names = ("add_bos_token", "add_eos_token", "add_sep_token", "add_space_prefix")
-    for filename in ("ggml-vocab-phi-3.gguf", "ggml-vocab-llama-spm.gguf"):
-        base = by_name.get(filename)
-        if base is None:
-            raise RuntimeError("pre-matrix needs " + filename)
-        for mask in range(1 << len(flag_names)):
-            overrides = {"tokenizer.ggml." + name: bool(mask & (1 << bit))
-                         for bit, name in enumerate(flag_names)}
-            jobs.append((base, overrides))
+    if not selected_pre and not selected_base:
+        flag_names = ("add_bos_token", "add_eos_token", "add_sep_token", "add_space_prefix")
+        for filename in ("ggml-vocab-phi-3.gguf", "ggml-vocab-llama-spm.gguf"):
+            base = by_name.get(filename)
+            if base is None:
+                raise RuntimeError("pre-matrix needs " + filename)
+            for mask in range(1 << len(flag_names)):
+                overrides = {"tokenizer.ggml." + name: bool(mask & (1 << bit))
+                             for bit, name in enumerate(flag_names)}
+                jobs.append((base, overrides))
 else:
     jobs = [(base, {}) for base in bases]
     bpe = [base for base in bases if re.search(r"gpt-2|llama-bpe|qwen2", base)]
@@ -186,6 +206,13 @@ regex_regressions = {
     ],
     "tiny_aya": [
         (1, 0, "3c7c72657365727665645f7370656369616c5f746f6b656e5f3133397c3e2020e285a7"),
+    ],
+    "kimi-k2": [
+        (0, 1, "e0b881e0b8b3213d36373137"),
+        (0, 0, "d985d8b1d8add8a8d8a73831323831353035363235"),
+        (1, 1, "34323239333137333835393d3edbb9da980a200a20202020"),
+        (0, 1, "31353733323134323933372753eb8884ebb49cebba81eab796"),
+        (0, 0, "63616d656c43617365343134303437392e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2ee0b98c27530d0ae6b4ac0d"),
     ],
     "zonos3": [
         (0, 1, "d985d8b1d8add8a8d8a75b5041443135313730325d3132333435363720c29fc785c39fceac313133332020646f6e27740a20e1868ae184a55b5041443135313731365dc2bd"),
