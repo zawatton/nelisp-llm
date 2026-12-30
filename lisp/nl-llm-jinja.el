@@ -912,7 +912,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                          (nl-llm-jinja--find-operator
                           (substring header 4) '(" in ")))))
               (unless in-position
-                (error "Invalid Jinja for statement: %s" header))
+                (signal 'error (list "Expected 'in'")))
               (let* ((target-source
                       (string-trim
                        (substring header 4 (+ 4 (cdr in-position)))))
