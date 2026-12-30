@@ -419,15 +419,13 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
       (let* ((start (match-beginning 0)) (body (match-end 0))
              (close (string-match (regexp-quote "<tool_call|>") text body))
              (name-start (+ body (length "call:")))
-             (name (and close
-                        (string-prefix-p "call:" (substring text body))
-                        (cl-loop for candidate in (nl-llm-toolcall-parser-tool-names parser)
-                                 for end = (+ name-start (length candidate))
-                                 when (and (<= end (length text))
-                                           (string= candidate (substring text name-start end))
-                                           (< end (length text)) (= (aref text end) ?{))
-                                 return candidate)))
-             (object-start (and name (+ name-start (length name))))
+             (object-open (and close (string-prefix-p "call:" (substring text body))
+                               (string-match "{" text name-start)))
+             (name-text (and object-open (substring text name-start object-open)))
+             (name (and name-text
+                        (gethash name-text (nl-llm-toolcall-parser-tool-name-set parser))
+                        name-text))
+             (object-start (and name object-open))
              (parsed (and object-start
                           (condition-case nil
                               (nl-llm-toolcall--gemma4-value text object-start partial)

@@ -2055,6 +2055,19 @@
              (equal "get_time" (plist-get call :name))
              (equal '(:city "London" :n 2) (plist-get call :arguments))
              (equal "" (plist-get result :content))))
+      (let* ((tools (cl-loop for index below 150000
+                             collect (list :name (format "tool-%06d" index)
+                                           :parameters '(:type "object"))))
+             (parser (nl-llm-toolcall-parser
+                      "<|tool_call>call:"
+                      (list :format 'gemma4 :tools tools)))
+             (result (nl-llm-toolcall-parse
+                      parser "<|tool_call>call:tool-149999{\"x\":1}<tool_call|>" nil)))
+        (nl-llm-toolcall-test-check "Gemma 4 name lookup handles 150,000 tools"
+          (and (equal "tool-149999"
+                      (plist-get (car (plist-get result :tool-calls)) :name))
+               (equal '(:x 1)
+                      (plist-get (car (plist-get result :tool-calls)) :arguments)))))
       (nl-llm-toolcall-test-check "Gemma 4 trigger and call grammar"
         (and (member "<|tool_call>" (nl-llm-toolcall-trigger-words gemma))
              (string-match-p "gemma4-dict" (nl-llm-toolcall-grammar gemma)))))
