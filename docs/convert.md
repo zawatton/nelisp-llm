@@ -205,3 +205,7 @@ zero, and positive IDs.
 The NomicBERT filter matches 1,293 reference-generated tensor names across
 expert bias drops, BERT normalization, multimodal exclusions, and ordinary
 pass-through names.
+
+NomicBERT `set_gguf_parameters` now matches 1,283 source-executed MoE and
+non-MoE cases, including the order of inherited BERT calls before expert
+interval and expert-used-count metadata.

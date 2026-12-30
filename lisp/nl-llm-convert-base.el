@@ -324,6 +324,15 @@ TextModel filters."
     (nl-llm-convert-bert-filter-tensor-name
      name #'nl-llm-convert-filter-text-tensor-name)))
 
+(defun nl-llm-convert-nomicbert-gguf-operations (hparams moe-p)
+  "Return b13726 NomicBertModel.set_gguf_parameters calls.
+Append MoE interval and expert-used metadata when MOE-P is true."
+  (append (nl-llm-convert-bert-gguf-operations nil nil)
+          (when (nl-llm-convert--python-truthy-p moe-p)
+            (list (list 'add_moe_every_n_layers
+                        (gethash "moe_every_n_layers" hparams))
+                  (list 'add_expert_used_count (gethash "moe_top_k" hparams))))))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)
