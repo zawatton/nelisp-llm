@@ -34,7 +34,7 @@ def source_rows(generator):
              and option["parameter"] in ("model", "hf_file"))
                 or option["parameter"] in ("reps", "prio", "delay", "numa",
                                            "hf_token", "offline", "verbose",
-                                           "no_warmup")
+                                           "progress", "no_warmup")
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
                                  "bench-pg-pair", "bench-bool-list",
@@ -184,6 +184,7 @@ int main(int argc, char ** argv) {
     std::cout << ",\"hf_token\":" << std::quoted(params.hf_token);
     std::cout << ",\"offline\":" << (params.offline ? "true" : "false");
     std::cout << ",\"verbose\":" << (params.verbose ? "true" : "false");
+    std::cout << ",\"progress\":" << (params.progress ? "true" : "false");
     std::cout << ",\"no_warmup\":" << (params.no_warmup ? "true" : "false");
     std::cout << ",\"n_pg\":[";
     for (size_t i = 0; i < params.n_pg.size(); ++i) {
@@ -286,6 +287,7 @@ def lisp_expression(cases):
                       (or (plist-get parsed :hf_token) "")
                       (if (plist-get parsed :offline) t :json-false)
                       (if (plist-get parsed :verbose) t :json-false)
+                      (if (plist-get parsed :progress) t :json-false)
                       (if (plist-get parsed :no_warmup) t :json-false)
                       (or (plist-get parsed :n_prompt) [])
                       (or (plist-get parsed :n_gen) [])
@@ -367,7 +369,8 @@ def main():
             failures = []
             for index, (want, got) in enumerate(zip(expected, actual)):
                 field_order = ("model", "hf_repo", "hf_file", "reps", "hf_token",
-                               "offline", "verbose", "no_warmup", "n_prompt",
+                               "offline", "verbose", "progress", "no_warmup",
+                               "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
