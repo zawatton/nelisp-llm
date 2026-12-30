@@ -428,6 +428,9 @@ all 518 pass on both runtimes.
 default relative tolerance) before omitting trivial per-expert `.input_scale`
 arrays. Its oracle covers six named edge cases plus 512 seeded tensor names
 and value shapes; all 518 pass on both runtimes.
+`ModelBase._include_ple_tensor` now tracks PLE presence and applies the
+`ple_only` include rule. Its source-executed method has 24 name/mode/state
+combinations and 512 seeded names; all 536 pass on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.

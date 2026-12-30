@@ -1550,6 +1550,17 @@ VALUES are flattened single-precision numbers.  b13726 omits an
                          values))
     (list scale-name values)))
 
+(defun nl-llm-convert-include-ple-tensor (name ple-only has-ple)
+  "Apply b13726 `ModelBase._include_ple_tensor' to NAME and its state.
+
+Return (INCLUDE HAS-PLE), using explicit `:false' for Python false values."
+  (let* ((tensor-name (cdr (assoc-string "PER_LAYER_TOKEN_EMBD"
+                                         nl-llm-convert--tensor-names)))
+         (is-ple (equal name (concat tensor-name ".weight")))
+         (found (or has-ple is-ple)))
+    (list (if (if ple-only is-ple (not is-ple)) t :false)
+          (if found t :false))))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 
