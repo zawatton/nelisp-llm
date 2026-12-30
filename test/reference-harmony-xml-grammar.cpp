@@ -489,6 +489,23 @@ int main() {
                            ending == 4 ? "$" :
                            ending == 5 ? "{2}$" :
                            ending == 6 ? "{1,3}$" : "{,3}$";
+            } else if (choose(8) == 1) {
+                auto nested_atom = [&]() {
+                    auto value = atoms[choose(atoms.size())];
+                    if (value != "." && (value.empty() || value.front() != '\\'))
+                        value += quantifiers[choose(4)];
+                    return value;
+                };
+                const auto repeated = [&]() {
+                    return "(?:" + nested_atom() + "|" + nested_atom() + ")";
+                };
+                const auto first_group = repeated();
+                const auto first_repeat = quantifiers[1 + choose(6)];
+                const auto second_group = repeated();
+                const auto second_repeat = quantifiers[1 + choose(6)];
+                pattern = "^(?:" + nested_atom() + first_group + first_repeat +
+                          second_group + second_repeat + nested_atom() +
+                          "|" + nested_atom() + ")$";
             } else if (choose(4) == 0) {
                 const int branch_count = 2 + choose(2);
                 pattern = choose(2) == 0 ? "^(?:" : "^(";

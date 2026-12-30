@@ -2583,8 +2583,8 @@ markers remain in content until their call can be parsed."
         ((and (= minimum 0) (null maximum)) "*")
         (t (format "{%d,%s}" minimum (if maximum (number-to-string maximum) "")))))
 
-(defun nl-llm-toolcall--harmony-xml-pattern-fragment (pattern name quote depth)
-  "Compile unanchored PATTERN to an expression and helper rules."
+(defun nl-llm-toolcall--harmony-xml-pattern-fragment (pattern name quote depth state)
+  "Compile unanchored PATTERN to an expression and helper rules using STATE."
   (when (and (<= depth 128) (stringp pattern))
     (let ((bounds (nl-llm-toolcall--harmony-xml-pattern-group-bounds pattern)))
       (if (null bounds)
@@ -2608,15 +2608,29 @@ markers remain in content until their call can be parsed."
                            (t suffix)))
                (prefix-part (and (not (string-empty-p prefix))
                                  (nl-llm-toolcall--harmony-xml-pattern-fragment
-                                  prefix (concat name "-prefix") quote (1+ depth))))
+                                  prefix (concat name "-prefix") quote (1+ depth) state)))
                (branches (nl-llm-toolcall--harmony-xml-pattern-split-alternatives inner))
                (branch-parts
                 (cl-loop for branch in branches for index from 0
                          collect (nl-llm-toolcall--harmony-xml-pattern-fragment
-                                  branch (format "%s-alt-%d" name index) quote (1+ depth))))
+                                  branch (format "%s-alt-%d" name index) quote (1+ depth) state)))
+               (repeat-expression (and repeat-bounds
+                                       (concat "("
+                                               (mapconcat #'car branch-parts " | ") ")")))
+               (repeat-entry (and repeat-expression
+                                  (assoc repeat-expression (aref state 2))))
+               (repeat-id
+                (and repeat-expression
+                     (or (cdr repeat-entry)
+                         (let ((id (format "%s-%d" (aref state 0) (aref state 1))))
+                           (aset state 1 (1+ (aref state 1)))
+                           (aset state 2 (cons (cons repeat-expression id) (aref state 2)))
+                           id))))
+               (repeat-definition (and repeat-id (not repeat-entry)
+                                       (format "%s ::= %s\n" repeat-id repeat-expression)))
                (tail-part (and (not (string-empty-p tail))
                                (nl-llm-toolcall--harmony-xml-pattern-fragment
-                                tail (concat name "-tail") quote (1+ depth)))))
+                                tail (concat name "-tail") quote (1+ depth) state))))
           (when (and (or (string-prefix-p "(?:" (substring pattern open))
                          (and (eq (aref pattern open) ?\()
                               (or (= (+ open 1) (length pattern))
@@ -2630,7 +2644,7 @@ markers remain in content until their call can be parsed."
                               (list (and prefix-part (car prefix-part))
                                     (if repeat-bounds
                                         (if (equal (nth 2 repeat-bounds) 0) ""
-                                          (concat name "-1"
+                                          (concat repeat-id
                                                   (nl-llm-toolcall--harmony-xml-pattern-repeat-text
                                                    (cadr repeat-bounds) (nth 2 repeat-bounds))))
                                       (concat "("
@@ -2638,9 +2652,7 @@ markers remain in content until their call can be parsed."
                                               (or quantifier "")))
                                     (and tail-part (car tail-part))))
                         " ")
-             (concat (or (and repeat-bounds
-                              (format "%s-1 ::= (%s)\n" name
-                                      (mapconcat #'car branch-parts " | "))) "")
+             (concat (or repeat-definition "")
                      (or (and prefix-part (cdr prefix-part)) "")
                      (mapconcat #'cdr branch-parts "")
                      (or (and tail-part (cdr tail-part)) "")))))))))
@@ -2653,7 +2665,7 @@ markers remain in content until their call can be parsed."
               (substring pattern 1 -1)))
     (let* ((compiled
             (nl-llm-toolcall--harmony-xml-pattern-fragment
-             (substring pattern 1 -1) name quote 0))
+             (substring pattern 1 -1) name quote 0 (vector name 1 nil)))
            (rules (and compiled
                        (delete-dups (split-string (cdr compiled) "\n" t)))))
       (when compiled
