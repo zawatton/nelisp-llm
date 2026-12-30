@@ -230,7 +230,9 @@ Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:parallel-tool-calls` as a boolean. It filters parsed calls and preserves
 their text when rejected. JSON parameters check `type`, `required`, `enum`,
 `minimum`, `maximum`, and nested `properties`. The PEG schema wrapper delegates
-parsing like b13726 and its grammar generation now covers constants, enums,
+parsing like b13726. The generic parser fallback emits the same JSON call
+shape's trigger words and call-forcing grammar while retaining automatic JSON
+and tagged-call parsing. Grammar generation now covers constants, enums,
 primitive types, unions, bounded string lengths, objects with required and
 optional declared properties, arrays with one repeated item schema and count
 integer bounds, fixed tuple arrays, UUID/date/time/date-time formats, anchored literal runs, character classes, dots, and one-level grouped literal or character-class alternatives and grouped alternatives followed by `.*` in string patterns, generic and schema-valued additional object properties, same-document `$ref` pointers, single-child `allOf`, `allOf` that combines
@@ -333,7 +335,7 @@ source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 285 checks.
+all 286 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
@@ -372,4 +374,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The full 285-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
+cases. The full 286-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.

@@ -1061,6 +1061,17 @@
            (call (car (plist-get result :tool-calls))))
       (nl-llm-toolcall-test-check "JSON native name" (equal "lookup" (plist-get call :name)))
       (nl-llm-toolcall-test-check "JSON native argument" (= 4 (plist-get (plist-get call :arguments) :id))))
+    (let* ((generic (nl-llm-toolcall-parser "unrecognized template" nil))
+           (grammar (nl-llm-toolcall-grammar generic))
+           (result (nl-llm-toolcall-parse
+                    generic "{\"name\":\"lookup\",\"arguments\":{\"id\":4}}" nil)))
+      (nl-llm-toolcall-test-check "generic JSON fallback exposes a call grammar"
+        (and (eq 'generic (nl-llm-toolcall-parser-format generic))
+             (equal '("{\"name\"" "{\"tool_calls\"")
+                     (nl-llm-toolcall-trigger-words generic))
+             (string-match-p "^root ::= " grammar)
+             (equal "lookup"
+                    (plist-get (car (plist-get result :tool-calls)) :name)))))
     (let* ((result (nl-llm-toolcall-parse
                     json-parser "{\"tool_calls\":[{\"id\":\"c1\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"q\\\":2}\"}}]}" nil))
            (call (car (plist-get result :tool-calls))))

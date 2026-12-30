@@ -2470,6 +2470,7 @@ markers remain in content until their call can be parsed."
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
     ('marked-json '("[TOOL_CALLS]" "[ARGS]"))
+    ('generic '("{\"name\"" "{\"tool_calls\""))
     (_ nil)))
 
 (defun nl-llm-toolcall--grammar-names (parser)
@@ -5160,7 +5161,8 @@ rule."
                                    (funcall quote "<|tool_calls_section_end|>") "?"))
                  ('python (concat "name " (funcall quote "(") " py-args "
                                   (funcall quote ")")))
-                 ('json (concat (funcall quote "{\"name\":") (funcall quote "\"")
+                 ((or 'json 'generic)
+                  (concat (funcall quote "{\"name\":") (funcall quote "\"")
                                 " name " (funcall quote "\"")
                                 (funcall quote ",\"arguments\":") " arguments "
                                 (funcall quote "}")))
