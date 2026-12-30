@@ -1687,6 +1687,9 @@ int main() {
              json{{"type", "object"}, {"properties", json{{"value", false}}}},
              nested_false_schema,
              nested_bad_format,
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", json::array({"string", "integer"})},
+                                                       {"format", 1}}}}}},
          }) {
         std::string reference_error;
         try {

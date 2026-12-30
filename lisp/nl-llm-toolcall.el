@@ -2824,18 +2824,36 @@ Return the grammar rules under NAME, falling back to a string rule."
 
 (defun nl-llm-toolcall--harmony-xml-validate-string-schema (schema path)
   "Validate string-specific keyword types in SCHEMA as b13726 does at PATH."
-  (let ((type (plist-get schema :type)))
-    (when (and (equal type "string")
-               (not (plist-get schema :nl-llm-toolcall-ref-name))
-               (not (plist-get schema :anyOf)) (not (plist-get schema :oneOf))
-               (not (plist-member schema :const))
-               (not (plist-member schema :enum)))
+  (let* ((type (plist-get schema :type))
+         (alternative-key (cond ((plist-member schema :oneOf) :oneOf)
+                                ((plist-member schema :anyOf) :anyOf)))
+         (alternatives (and alternative-key (plist-get schema alternative-key))))
+    (cond
+     ((and alternative-key (not (plist-member schema :properties)))
+      (cl-loop for branch in (if (vectorp alternatives)
+                                 (append alternatives nil) alternatives)
+               for index from 0 do
+               (nl-llm-toolcall--harmony-xml-validate-string-schema
+                branch (format "%s/%s/%d" path
+                               (substring (symbol-name alternative-key) 1) index))))
+     ((and (or (listp type) (vectorp type)) type)
+      (cl-loop for branch-type in (if (vectorp type) (append type nil) type)
+               for index from 0 do
+               (nl-llm-toolcall--harmony-xml-validate-string-schema
+                (let ((branch (copy-sequence schema)))
+                  (setq branch (plist-put branch :type branch-type))
+                  branch)
+                (format "%s/type/%d" path index))))
+     ((and (equal type "string")
+           (not (plist-get schema :nl-llm-toolcall-ref-name))
+           (not (plist-member schema :const))
+           (not (plist-member schema :enum)))
       (when (and (plist-member schema :pattern)
                  (not (stringp (plist-get schema :pattern))))
         (error "JSON schema error at %s: pattern must be a string" path))
       (when (and (plist-member schema :format)
                  (not (stringp (plist-get schema :format))))
-        (error "JSON schema error at %s: format must be a string" path)))))
+        (error "JSON schema error at %s: format must be a string" path))))))
 
 (defun nl-llm-toolcall--harmony-xml-versioned-uuid-format (schema)
   "Normalize b13726's recognized UUID version formats in SCHEMA."
