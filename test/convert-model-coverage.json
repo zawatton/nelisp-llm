@@ -1,0 +1,8 @@
+{
+  "JambaForCausalLM": [
+    "test/convert-jamba-test.el",
+    "test/convert-jamba-vocab-test.el",
+    "test/convert-jamba-prepare-test.el",
+    "test/convert-jamba-modify-test.el"
+  ]
+}

@@ -821,3 +821,9 @@ buffers and stacks expert projections in down/gate/up order, squeezes mapped
 SSM convolution tensors, and applies `-exp` to `A_log`. Its oracle executes the
 b13726 method against the GGUF tensor map across 1,036 hand and seeded
 multi-shape scenarios (17,577 individual calls); all pass on Emacs and NeLisp.
+
+The model registry generator now reads `test/convert-model-coverage.json` for
+completed registrations and emits their proof-test paths in
+`docs/convert-models.md`. Jamba is the first registration marked done after its
+parameter, vocabulary, prepare, and modify methods each gained source-AST
+parity tests; the other source registrations remain explicitly not done.
