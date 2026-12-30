@@ -1385,7 +1385,7 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 43; case_index++) {
+        for (int case_index = 0; case_index < 44; case_index++) {
             int shape = case_index == 0 ? 3 : case_index == 1 ? 1 : case_index == 2 ? 2 : case_index + 1;
             // The extra-property object union is large; keep its exact reference
             // output once, while sampling an unbounded root integer in the other seeds.
@@ -1651,6 +1651,22 @@ int main() {
                     break;
                 case 43: schema = json{{"oneOf", json::array({json{{"const", "first"}}})},
                                        {"anyOf", json::array({json{{"const", "second"}}})}}; break;
+                case 44:
+                    if (seed == 1337) schema = json{{"type", "array"},
+                        {"items", json{{"type", json::array({"string", "integer"})}}}};
+                    else if (seed == 2025) schema = json{{"type", "array"},
+                        {"items", json{{"type", json::array({"string", "boolean"})}}}};
+                    else if (seed == 24301) schema = json{{"type", "array"},
+                        {"items", json{{"type", json::array({"integer", "number"})}}}};
+                    else if (seed == 19088743) schema = json{{"type", "array"},
+                        {"items", json{{"type", json::array({"string", "null"})}}}};
+                    else if (seed == 124076833) schema = json{{"type", "array"},
+                        {"items", json{{"type", json::array({"integer", "boolean"})}}}};
+                    else if (seed == 12648430) schema = json{{"type", "array"},
+                        {"items", json{{"type", json::array({"number", "string"})}}}};
+                    else schema = json{{"type", "array"},
+                        {"items", json{{"type", json::array({"null", "string"})}}}};
+                    break;
                 default: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},
                                        {"additionalProperties", json{{"type", "array"},
