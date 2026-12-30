@@ -1317,6 +1317,174 @@ When WCE is non-nil, use the angle-sensitive coefficients."
                                      (* (funcall f32 density-weight) density))))
                 (funcall f32 (* (funcall f32 fragility-weight) fragility))))))
 
+(defun nl-llm-quantize--tanh-f32 (value)
+  "Return a binary32 approximation of tanh for finite VALUE."
+  (let* ((rounded (nl-llm-quantize--round-f32 value))
+         (magnitude (abs rounded))
+         (exponential (exp (* 2.0 magnitude)))
+         (result (/ (- exponential 1.0) (+ exponential 1.0))))
+    (nl-llm-quantize--round-f32 (if (< rounded 0.0) (- result) result))))
+
+(defun nl-llm-quantize--integer-bit-length (value)
+  "Return the number of significant bits in nonnegative integer VALUE."
+  (let ((count 0))
+    (while (> value 0)
+      (setq count (1+ count)
+            value (ash value -1)))
+    count))
+
+(defun nl-llm-quantize--exp-f32 (value)
+  "Return a correctly rounded binary32 exponential of finite VALUE.
+The fixed-point series avoids double `exp' rounding on rare float midpoint
+cases where b13726's `expf' rounds the other way."
+  (let* ((scaled (frexp (nl-llm-quantize--round-f32 value)))
+         (mantissa (car scaled))
+         (binary-exponent (cdr scaled))
+         (precision 96)
+         (unit (ash 1 precision))
+         (x (ash (round (* mantissa unit)) binary-exponent))
+         (term unit)
+         (sum unit))
+    (dotimes (index 96)
+      (setq term (round (* term x) (* unit (1+ index)))
+            sum (+ sum term)))
+    (let* ((exponent (- (1- (nl-llm-quantize--integer-bit-length sum)) precision))
+           (shift (- (+ precision exponent) 23))
+           (significand (ash sum (- shift)))
+           (remainder (- sum (ash significand shift)))
+           (half (ash 1 (1- shift))))
+      (when (or (> remainder half)
+                (and (= remainder half) (= (% significand 2) 1)))
+        (setq significand (1+ significand)))
+      (when (= significand (ash 1 24))
+        (setq significand (ash significand -1)
+              exponent (1+ exponent)))
+      (nl-llm-quantize--round-f32
+       (* (float significand) (expt 2.0 (- exponent 23)))))))
+
+(defun nl-llm-quantize--cnif-ordered (items)
+  "Return ITEMS sorted by b13726 CNIF score and name order."
+  (sort (copy-sequence items)
+        (lambda (left right)
+          (let ((a (nl-llm-quantize--round-f32 (plist-get left :score)))
+                (b (nl-llm-quantize--round-f32 (plist-get right :score))))
+            (or (< a b)
+                (and (= a b)
+                     (string< (plist-get left :name)
+                              (plist-get right :name))))))))
+
+(defun nl-llm-quantize--cnif-median (sorted)
+  "Return the b13726 binary32 median of sorted score ITEMS."
+  (let* ((count (length sorted))
+         (middle (/ count 2))
+         (left (nl-llm-quantize--round-f32
+                (plist-get (nth (1- middle) sorted) :score)))
+         (right (nl-llm-quantize--round-f32
+                 (plist-get (nth middle sorted) :score))))
+    (if (= (% count 2) 1)
+        right
+      (nl-llm-quantize--round-f32
+       (* (nl-llm-quantize--round-f32 0.5)
+          (nl-llm-quantize--round-f32 (+ left right)))))))
+
+(defun nl-llm-quantize--cnif-rank (items beta result)
+  "Rank ITEMS into RESULT with b13726's float32 rank scaling."
+  (let* ((sorted (nl-llm-quantize--cnif-ordered items))
+         (count (length sorted))
+         (index 0)
+         (f32 #'nl-llm-quantize--round-f32)
+         (beta (funcall f32 beta)))
+    (if (= count 1)
+        (puthash (plist-get (car sorted) :name) 1.0 result)
+      (while (< index count)
+        (let ((next (1+ index))
+              (score (funcall f32 (plist-get (nth index sorted) :score))))
+          (while (and (< next count)
+                      (<= (abs (- (funcall f32
+                                          (plist-get (nth next sorted) :score))
+                                  score))
+                          (funcall f32 1.0e-6)))
+            (setq next (1+ next)))
+          (let* ((position
+                  (funcall f32
+                           (/ (funcall f32
+                                       (* (funcall f32 0.5)
+                                          (funcall f32 (+ index next -1))))
+                              (funcall f32 (1- count)))))
+                 (scale
+                  (funcall f32
+                           (exp (funcall f32
+                                         (* beta
+                                            (funcall f32
+                                                     (- (funcall f32
+                                                                 (* 2.0 position))
+                                                        1.0))))))))
+            (cl-loop for at from index below next do
+                     (puthash (plist-get (nth at sorted) :name) scale result)))
+          (setq index next))))))
+
+(defun nl-llm-quantize--cnif-pool (items beta result)
+  "Normalize one b13726 CNIF score pool ITEMS into RESULT."
+  (let ((f32 #'nl-llm-quantize--round-f32))
+    (if (< (length items) 8)
+        (nl-llm-quantize--cnif-rank items beta result)
+      (let* ((sorted (nl-llm-quantize--cnif-ordered items))
+             (center (nl-llm-quantize--cnif-median sorted))
+             (deviations
+              (sort (mapcar
+                     (lambda (item)
+                       (funcall f32
+                                (abs (- (funcall f32
+                                                (plist-get item :score))
+                                        center))))
+                     sorted) #'<))
+             (deviation-items
+              (mapcar (lambda (value) (list :score value)) deviations))
+             (mad (nl-llm-quantize--cnif-median deviation-items)))
+        (if (<= mad (funcall f32 1.0e-6))
+            (nl-llm-quantize--cnif-rank items beta result)
+          (let ((inverse
+                 (funcall f32
+                          (/ 1.0
+                             (funcall f32
+                                      (+ (funcall f32
+                                                  (* (funcall f32 1.4826) mad))
+                                         (funcall f32 1.0e-6)))))))
+            (dolist (item sorted)
+              (let* ((delta (funcall f32
+                                     (- (funcall f32
+                                                 (plist-get item :score))
+                                        center)))
+                     (z (min 4.0 (max -4.0
+                                     (funcall f32 (* delta inverse)))))
+                     (scaled (funcall f32
+                                      (* (funcall f32 beta)
+                                         (nl-llm-quantize--tanh-f32
+                                          (funcall f32
+                                                   (* (funcall f32 0.8) z))))))
+                     (factor (nl-llm-quantize--exp-f32 scaled)))
+                (puthash (plist-get item :name) factor result)))))))))
+
+(defun nl-llm-quantize-target-cnif-scales (scores)
+  "Return b13726 CNIF multipliers for tensor SCORES.
+Each item is a plist with unique string :name, binary32 :score, and optional
+:wce. MSE and WCE score pools are normalized separately."
+  (unless (and (listp scores)
+               (cl-every (lambda (item)
+                           (and (stringp (plist-get item :name))
+                                (numberp (plist-get item :score))))
+                         scores))
+    (error "Invalid target CNIF scores"))
+  (let ((result (make-hash-table :test 'equal)))
+    (nl-llm-quantize--cnif-pool
+     (cl-remove-if (lambda (item) (plist-get item :wce)) scores) 0.40 result)
+    (nl-llm-quantize--cnif-pool
+     (cl-remove-if-not (lambda (item) (plist-get item :wce)) scores) 0.25 result)
+    (mapcar (lambda (item)
+              (cons (plist-get item :name)
+                    (gethash (plist-get item :name) result 1.0)))
+            scores)))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
