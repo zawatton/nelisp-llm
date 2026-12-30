@@ -2547,7 +2547,10 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
       (nl-llm-vocab--plamo v text)
     (if (equal (nl-llm-vocab-model v) "rwkv")
         (nl-llm-vocab--rwkv v text)
-    (if (equal (nl-llm-vocab-model v) "gemma4")
+    (if (or (equal (nl-llm-vocab-model v) "gemma4")
+            (member (nl-llm-vocab-pre v)
+                    '("gemma4" "granite-embed-multi-311m"
+                      "sarvam-moe" "domyn-small")))
         (nl-llm-vocab--gemma4 v text)
     (if (member (nl-llm-vocab-pre v) '("soprano" "whitespace"))
         (let (out)

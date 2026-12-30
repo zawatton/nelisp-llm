@@ -556,15 +556,16 @@ match. Overall parity remains unproved.
 After the optional-prefix fix, `make test-tokenizer` and
 `make test-tokenizer-nelisp` both pass: 1,838 model cases, 127 core cases, 46
 WPM cases, 127 SPM cases, 16 special cases, and four line-ending cases all
-match the oracle. The observed 100 KB encode times in this run were 8.987 s
-(Emacs) and 10.073 s (NeLisp), above the requested few-second target and still
+match the oracle. The observed 100 KB encode times in this run were 9.423 s
+(Emacs) and 13.253 s (NeLisp), above the requested few-second target and still
 needing optimization or a lower-noise timing rerun.
 
-The Qwen2 / `cohere2moe` subset of seed 902501 now passes all eight cases on
-both runtimes. Qwen2 / `gemma4` still has four ID differences in eight cases
-on both runtimes; the first is case 1, with input hex
-`7d31323334353637202036373333390ff09f9babf09fa484f09f988cf09fa1a9e1bfa5e1b889e1bfa9e1bc840a0a5b5041443135313832365d5b504144313531383534e185a4e186ace184a4e1babbe1bda5e1bd92e1bf9b`.
-The reference and Lisp detokenized bytes match for those cases.
+The Qwen2 / `cohere2moe` subset of seed 902501 passes all eight cases on
+both runtimes. Qwen2 / `gemma4` also passes all eight after dispatching the
+Gemma4, Granite Embed Multi 311M, Sarvam-MoE, and Domyn-Small pre-tokenizer
+types through the reference's newline-only BPE path. The previous four Gemma4
+ID differences are gone in that focused rerun. The full matrix has not yet
+been rerun after these changes.
 
 The remaining DeepSeek3 whitespace defect has a small reproducible input:
 `U+3000 U+3000 U+FFE9` with `add_special=0` and `parse_special=0`. For Qwen2
