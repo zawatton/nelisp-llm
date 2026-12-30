@@ -265,6 +265,12 @@ The same seed's Llama BPE failure used uppercase `YOU'RE`. Ported the
 case-insensitive contraction branch in `unicode_split_llama3`; the model's
 120-case subset now matches exactly on Emacs and NeLisp.
 
+Seed 87333's `exaone-moe` variant also exposed that the source `prefix` rule
+may attach any one non-letter, non-number, non-newline character to a following
+letter run. The chunker previously attached only a space. Ported the general
+prefix condition; the 120-case `exaone-moe` subset now matches exactly on both
+runtimes, including incomplete `[PAD…` spellings.
+
 After these ports, broad seed 87333 (59 vocabularies, 120 cases each) reports
 6,960 cases, with Emacs at 187 ID, 5 unparse-detokenization and 5 plain
 detokenization differences; NeLisp has 185, 3 and 3 respectively. This is still
