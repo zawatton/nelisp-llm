@@ -683,6 +683,12 @@ Its source-method oracle compares 10,000 generated tables on each runtime,
 including empty task sets, Unicode, long and multiline values, all status
 classes, missing fields, and varying generation metrics, with zero
 mismatches.
+`nl-llm-cli-eval-escape-html` ports `EvalState._escape_html` with the same
+ordered five character substitutions. Its oracle extracts the method from
+b13726 and compared 10,000 varied strings on each runtime, including every
+special character, pre-escaped entities, control characters, Unicode, and
+long mixed strings, with zero mismatches. Full `dump_html` rendering remains
+open.
 `nl-llm-cli-eval-state-dump-data` ports the reference dump's
 JSON-ready state contents, including pending-case materialization, existing
 rows, totals, and Wilson bounds. Its source-extracted oracle calls the actual

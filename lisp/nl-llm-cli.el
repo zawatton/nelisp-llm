@@ -1118,6 +1118,16 @@ previous row, as Python dictionary assignment does."
   "Return VALUE followed by spaces to minimum character WIDTH."
   (concat value (make-string (max 0 (- width (length value))) ? )))
 
+(defun nl-llm-cli-eval-escape-html (value)
+  "Escape VALUE with the substitutions used by llama-eval HTML output.
+Ampersands are replaced first so newly inserted entities are not re-escaped."
+  (let ((text (or value "")))
+    (setq text (replace-regexp-in-string "&" "&amp;" text t t))
+    (setq text (replace-regexp-in-string "<" "&lt;" text t t))
+    (setq text (replace-regexp-in-string ">" "&gt;" text t t))
+    (setq text (replace-regexp-in-string "\"" "&quot;" text t t))
+    (replace-regexp-in-string "'" "&#39;" text t t)))
+
 (defun nl-llm-cli-eval-state-progress (state task-state total-tasks &optional n-correct)
   "Return one llama-eval progress row for TASK-STATE in STATE.
 TOTAL-TASKS and N-CORRECT match `EvalState.print_progress'."
