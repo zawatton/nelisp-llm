@@ -1388,6 +1388,41 @@ Return two tensor-name/data pairs, with K transposed from
                            ".weight")))
       (list (cons k-name k) (cons v-name v)))))
 
+(defun nl-llm-convert-bailingmoe3-expert-step (state data name block-id block-count n-experts)
+  "Apply one b13726 BailingMoeV3 expert input using mutable STATE.
+Cache expert tensors until all three projections for every expert arrive;
+then return the down, gate, and up projections stacked in source order.
+Return nil while an expert set is incomplete."
+  (if (not (string-match-p "\\.mlp\\.experts\\." name))
+      (list (cons name data))
+    (unless (and (integerp block-id) (>= block-id 0) (< block-id block-count))
+      (error "IndexError: list index out of range"))
+    (let* ((bucket (or (gethash block-id state)
+                       (let ((new (make-hash-table :test 'equal)))
+                         (puthash block-id new state) new))))
+      (puthash name data bucket)
+      (if (< (hash-table-count bucket) (* n-experts 3))
+          nil
+        (let (outputs)
+          (dolist (projection '("down_proj" "gate_proj" "up_proj"))
+            (let (tensors)
+              (dotimes (expert-id n-experts)
+                (let ((expert-name (format "model.layers.%d.mlp.experts.%d.%s.weight"
+                                           block-id expert-id projection)))
+                  (unless (gethash expert-name bucket)
+                    (error "KeyError: '%s'" expert-name))
+                  (push (gethash expert-name bucket) tensors)
+                  (remhash expert-name bucket)))
+              (let* ((tensors (nreverse tensors))
+                     (shape (nl-llm-convert--nested-shape (car tensors)))
+                     (merged (nl-llm-convert--reshape-list
+                              (apply #'append (mapcar #'nl-llm-convert--flatten-list tensors))
+                              (cons n-experts shape)))
+                     (merged-name (format "model.layers.%d.mlp.experts.%s.weight"
+                                          block-id projection)))
+                (push (cons merged-name merged) outputs))))
+          (nreverse outputs))))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

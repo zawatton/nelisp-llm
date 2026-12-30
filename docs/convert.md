@@ -372,10 +372,15 @@ b13726 in both runtimes. The `A_log` path is structurally implemented, but its
 numeric parity remains open: the reference's float32 vector `exp` can differ by
 one ULP from Lisp `exp` followed by float32 rounding. Experiments with inputs
 -1.25, -1, 1, and 2 show that difference. Current exact fixtures use zero for
-that path; they do not establish arbitrary-value parity. Expert stacking and
-`kv_b_proj` splitting are also not yet ported.
+that path; they do not establish arbitrary-value parity.
 The BailingMoeV3 `kv_b_proj` split is now ported as well: b13726 reshapes
 `[heads * (v_head_dim + qk_nope_head_dim), input]`, splits its head dimension,
 transposes K, and emits the K and V B tensors. Its reference runner compares
 136 varied head and dimension shapes, including invalid first dimensions, on
 both runtimes.
+
+The BailingMoeV3 expert collector is ported as `nl-llm-convert-bailingmoe3-expert-step`.
+It caches the three projection tensors per expert until the configured expert
+count is reached, then stacks down, gate, and up in the order used by b13726.
+Its generator shuffles projection arrival order across 64 expert counts and
+tensor shapes and compares the outputs on both runtimes.
