@@ -1493,6 +1493,21 @@
                (call (car (plist-get final :tool-calls))))
           (nl-llm-toolcall-test-check "MiniCPM5 all-prefix deltas sum to reference call"
             (and call (equal arguments (json-serialize (plist-get call :arguments))))))))
+    (let* ((parser
+            (nl-llm-toolcall-parser
+             "<function name="
+             '(:format minicpm5 :tools ((:name "many" :parameters (:type "object"))))))
+           (parameters
+            (mapconcat (lambda (index)
+                         (format "<param name=\"p%04d\">%d</param>" index index))
+                       (number-sequence 0 999) ""))
+           (text (concat "<function name=\"many\">" parameters "</function>"))
+           (result (nl-llm-toolcall-parse parser text nil))
+           (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+      (nl-llm-toolcall-test-check "MiniCPM5 scales a 1,000-parameter call"
+        (and (= 2000 (length arguments))
+             (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+             (equal :p0999 (nth 1998 arguments)) (= 999 (nth 1999 arguments)))))
     (let* ((tools (list (list :function (list :name "special_function" :parameters
                                                (list :type "object" :properties
                                                      (list :arg1 (list :type "integer")))))))

@@ -71,7 +71,7 @@ than writing expected output by hand.
 | 11 | `<parameter=key>value</parameter>` values | Pass | Match |
 | 12 | Harmony `assistant to=python` plus `<|call|>` | Pass | Match |
 | 13 | `[TOOL_CALLS]name[CALL_ID]id[ARGS]{...}` and Mistral `[TOOL_CALLS][{name,arguments,id}]` | Pass | Both marker forms parse with the reference field mappings |
-| 14 | MiniCPM5 `<function name="…"><param name="…">…</param></function>` | Pass | Empty args, typed JSON parameters and CDATA string values match the b13726 PEG output |
+| 14 | MiniCPM5 `<function name="…"><param name="…">…</param></function>` | Pass | Empty args, typed JSON parameters and CDATA string values match the b13726 PEG output; a generated 10,000-parameter call checks argument order and scale |
 | 15 | GigaChat v3 message header plus `function call` JSON block | Pass | Call identity, arguments, leading content and no-call output match b13726 |
 | 16 | Apertus 1.5 `<|tools_prefix|>` array, reasoning block and optional suffix | Pass | Parallel and single calls, missing suffix, content and reasoning match b13726 |
 | 17 | Python `name(query='cats', page=2)` arguments | Pass | Match |
@@ -307,13 +307,16 @@ declared tools built in 0.481 seconds and parsed one call to the last tool in
 0.000716 seconds; the combined run took 0.481 seconds. Gemma 4 now extracts the
 name once and checks the declaration table instead of walking every name per
 call.
+A MiniCPM5 call with 1,000 parameters and 30,923 characters parsed in
+0.036 seconds and returned 2,000 plist entries. It uses constant-time pair
+prepending, one final reverse, and a fixed-length CDATA prefix check.
 
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 272 checks.
+all 273 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
