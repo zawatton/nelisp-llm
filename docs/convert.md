@@ -245,3 +245,7 @@ classifier-head skips, and inherited TextModel exclusions.
 
 XLM-RoBERTa `set_vocab` dispatch now matches the source call to
 `_xlmroberta_set_vocab`.
+
+JinaBertV2 `set_vocab` now matches 1,287 source-executed cases across
+BertTokenizer delegation, RobertaTokenizer whitespace/GPT-2 dispatch, missing
+and unknown tokenizer classes, and the explicit token-type count of two.

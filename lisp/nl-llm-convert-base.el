@@ -412,6 +412,24 @@ names through the inherited BERT and TextModel filters."
   "Return the b13726 XLMRobertaModel.set_vocab delegated operation."
   (list 'xlmroberta-set-vocab))
 
+(defun nl-llm-convert-jina-bert-v2-vocab-dispatch (tokenizer-class
+                                                  tokenizer-json-present
+                                                  pre-tokenizer-type)
+  "Return b13726 JinaBertV2Model.set_vocab operations for tokenizer inputs."
+  (when (eq tokenizer-class :missing)
+    (signal 'error (list (concat (string 39) "tokenizer_class" (string 39)))))
+  (cond ((equal tokenizer-class "BertTokenizer")
+         (list (list 'parent-set-vocab)))
+        ((equal tokenizer-class "RobertaTokenizer")
+         (list (list (if (and (nl-llm-convert--python-truthy-p tokenizer-json-present)
+                             (equal pre-tokenizer-type "Whitespace"))
+                        'set-vocab-whitespace 'set-vocab-gpt2))
+               (list 'add-token-type-count 2)))
+        (t (signal 'error
+                   (list (format "Tokenizer %s is not supported for JinaBertModel"
+                                 (if (eq tokenizer-class :null) "None"
+                                   tokenizer-class)))))))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
