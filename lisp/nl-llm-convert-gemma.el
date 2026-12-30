@@ -513,6 +513,96 @@ produced by the common `SpecialVocab.add_to_gguf' port."
      (list (list 'add_add_space_prefix :false)
            (list 'add_add_bos_token t)))))
 
+(defun nl-llm-convert-gemma4-gguf-operations
+    (hparams block-count rope-parameters file-type)
+  "Return Gemma4Model.set_gguf_parameters calls from b13726."
+  (let* ((operations (nl-llm-convert-gemma3-gguf-operations
+                      hparams block-count rope-parameters file-type))
+         (shared (nl-llm-convert--gemma-required hparams "num_kv_shared_layers"))
+         (layer-types (nl-llm-convert--gemma-required hparams "layer_types"))
+         (swa-layers (mapcar (lambda (type) (if (equal type "sliding_attention") t :false))
+                             layer-types))
+         (per-layer (let ((value (gethash "per_layer_config" hparams)))
+                      (unless (eq value :null) value)))
+         (head-full (let ((value (gethash "global_head_dim" hparams)))
+                      (unless (eq value :null) value)))
+         (head-swa (nl-llm-convert--gemma-required hparams "head_dim"))
+         (n-ff (gethash "intermediate_size" hparams))
+         (double-wide (nl-llm-convert--python-truthy-p
+                       (gethash "use_double_wide_mlp" hparams :false)))
+         (full-kv (let ((value (gethash "num_global_key_value_heads" hparams)))
+                    (unless (eq value :null) value)))
+         (swa-kv (let ((value (gethash "num_key_value_heads" hparams)))
+                   (unless (eq value :null) value))))
+    (when (and (null head-full) per-layer)
+      (maphash
+       (lambda (layer-index layer-config)
+         (when (null head-full)
+           (let ((index (if (stringp layer-index)
+                            (string-to-number layer-index)
+                          layer-index)))
+             (unless (numberp index)
+               (error "ValueError: invalid literal for int() with base 10: %s"
+                      (nl-llm-convert--python-repr layer-index)))
+             (when (and (< index (length layer-types))
+                        (>= index 0)
+                        (equal (nth index layer-types) "full_attention")
+                        (hash-table-p layer-config)
+                        (gethash "head_dim" layer-config))
+               (setq head-full (gethash "head_dim" layer-config))))))
+       per-layer))
+    (unless head-full (error "AssertionError: "))
+    (setq operations
+          (append operations
+                  (list (list 'add_shared_kv_layers shared)
+                        (list 'add_embedding_length_per_layer_input
+                              (let ((value (gethash "hidden_size_per_layer_input" hparams)))
+                                (if (nl-llm-convert--python-truthy-p value) value 0)))
+                        (list 'add_sliding_window_pattern swa-layers)
+                        (list 'add_key_length head-full)
+                        (list 'add_value_length head-full)
+                        (list 'add_key_length_swa head-swa)
+                        (list 'add_value_length_swa head-swa))))
+    (let ((expert-size (nl-llm-convert-find-hparam
+                        hparams '("expert_intermediate_size" "moe_intermediate_size") t)))
+      (when expert-size
+        (setq operations
+              (append operations (list (list 'add_expert_feed_forward_length expert-size))))))
+    (when double-wide
+      (let* ((first-shared (- block-count shared))
+             (sizes (cl-loop for index below block-count
+                             collect (if (< index first-shared) n-ff (* n-ff 2)))))
+        (setq operations (append operations (list (list 'add_feed_forward_length sizes))))))
+    (when (and (null full-kv) per-layer)
+      (maphash
+       (lambda (layer-index layer-config)
+         (when (null full-kv)
+           (let ((index (if (stringp layer-index)
+                            (string-to-number layer-index)
+                          layer-index)))
+             (unless (numberp index)
+               (error "ValueError: invalid literal for int() with base 10: %s"
+                      (nl-llm-convert--python-repr layer-index)))
+             (when (and (< index (length layer-types))
+                        (>= index 0)
+                        (equal (nth index layer-types) "full_attention")
+                        (hash-table-p layer-config)
+                        (gethash "num_key_value_heads" layer-config))
+               (setq full-kv (gethash "num_key_value_heads" layer-config))))))
+       per-layer))
+    (when (and full-kv swa-kv)
+      (setq operations
+            (append operations
+                    (list (list 'add_head_count_kv
+                                (mapcar (lambda (is-swa)
+                                          (if (eq is-swa t) swa-kv full-kv))
+                                        swa-layers))))))
+    (let* ((partial (gethash "partial_rotary_factor" rope-parameters 1.0))
+           (rotary-swa (truncate (* head-swa partial))))
+      (append operations
+              (list (list 'add_rope_dimension_count (truncate head-full))
+                    (list 'add_rope_dimension_count_swa rotary-swa))))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

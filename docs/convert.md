@@ -995,3 +995,9 @@ Gemma4 vocabulary setup uses `gemma4` tokenizer metadata, keeps token scores,
 and promotes the seven visible channel/tool markers to `USER_DEFINED`. Its
 length assertion and visible/non-visible token rules pass 1,027 source-derived
 cases on Emacs and NeLisp.
+
+Gemma4 GGUF metadata adds shared-KV counts, layer-specific attention and feed
+forward settings, and full/sliding RoPE dimensions on top of Gemma3 metadata.
+1,029 source-executed configs cover explicit and per-layer head dimensions,
+shared and global KV counts, double-wide MLPs, and expert-size aliases on Emacs
+and NeLisp.
