@@ -65,6 +65,9 @@ BACKEND is a plist with :render (messages to prompt), :tokenize, :generate
          (system (or (plist-get opts :system-prompt) ""))
          (file (plist-get opts :prompt-file))
          messages)
+    (when (plist-get opts :session-log)
+      (let ((coding-system-for-write 'utf-8-unix))
+        (write-region "" nil (plist-get opts :session-log) nil 'silent)))
     (when file
       (setq opts (plist-put opts :initial-prompt
                             (nl-llm-cli--read-prompt-file file))))

@@ -427,10 +427,17 @@ message; `/quit` and `/help` fall through as prompt text, like the reference.
 Reverse-prompt detection now stops the backend token
 callback as soon as the marker completes, including markers spanning token
 boundaries. Session log turns now use the reference `User:` and `Assistant:`
-labels and blank-line separation. The DeepSeek legacy `<think>...</think>`
+labels and blank-line separation. Session log paths are truncated when the
+session opens, matching the reference `std::ofstream` construction; the fake
+backend test starts from a nonempty file and checks this behavior. The DeepSeek legacy `<think>...</think>`
 form is split into assistant `reasoning_content` and `content`; session logs
 write the reference `[Start thinking]` and `[End thinking]` markers. Other
 template-specific delimiters and session replay formats remain open.
+`nl-llm-cli--display-text` accepts an explicit `:isatty` option for callers
+that know the output stream. In the available NeLisp batch runtime,
+`noninteractive` is `t` and `tty-type` is not defined, so automatic color
+detection safely stays off; exact detection for an interactive NeLisp stream
+needs a runtime hook.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
 user message and reports missing-file errors. `/glob <pattern>` walks regular
 files and stages matching text with `*`, `**`, `?`, and bracket classes; the

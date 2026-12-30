@@ -188,15 +188,20 @@
 (let* ((backend (nl-llm-cli-front--backend))
        (prompt-file (make-temp-file "nl-llm-cli-prompt-"))
        (log-file (make-temp-file "nl-llm-cli-session-"))
-       session log-text)
+       session log-text log-was-truncated)
   (unwind-protect
       (progn
         (let ((coding-system-for-write 'utf-8-unix))
-          (write-region "file prompt" nil prompt-file nil 'silent))
+          (write-region "file prompt" nil prompt-file nil 'silent)
+          (write-region "stale session log" nil log-file nil 'silent))
         (setq session (nl-llm-cli-session-new
                        backend (list :prompt-file prompt-file :session-log log-file)))
+        (setq log-was-truncated
+              (equal (nl-llm-cli-front--read-file log-file) ""))
         (nl-llm-cli-session-turn session "")
         (setq log-text (nl-llm-cli-front--read-file log-file))
+        (nl-llm-cli-front--check "session log opens truncated like std::ofstream"
+                                 log-was-truncated)
         (nl-llm-cli-front--check "prompt file and session log"
                                  (and (equal (plist-get
                                               (car (funcall (plist-get backend
