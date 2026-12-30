@@ -650,16 +650,16 @@ also use the shared backtracking rule, while Zonos3 uses a related ASCII-space
 only rule. Those paths have now been ported. All six failing focused
 configurations (Qwen2 / Nemotron Embed, Pixtral, Tekken, Tekken-Num3, Youtu,
 and Zonos3) pass their nine generated cases on both runtimes. The next full
-seed matrix is still needed to establish the overall residual count.
+seed matrix has since completed, as recorded below.
 
-The only configuration skipped by the completed sweep was index 101, Qwen2
-with `pre=whitespace`: the b13726 reference aborts with exit status 134 when
-fed the generated input. Running the reference on the same generated GGUF
-with no input exits successfully, isolating the abort to tokenization. This
-case is named here because the reference itself cannot produce an expected
-vector for it.
+The completed seed 902510 full sweep has 341 configurations and 3,042 cases.
+Emacs and NeLisp both report zero ID differences and zero differences in
+either detokenized-byte column. The three omitted cases are the `pre=whitespace`
+variants for Qwen2 (index 101), Llama BPE (index 205), and GPT-2 (index 309).
+In all three, the b13726 reference exits 134 when given generated input, but
+exits successfully when loading the same GGUF with no input. The reference
+therefore cannot produce expected vectors for those tokenizer cases.
 
 The latest measurements after the shared Tekken/Youtu/Zonos3 spacing fixes
-are 1.480 s for 100 KB in Emacs and 2.154 s in NeLisp. The repeated
-902509 whitespace shapes now pass on all six formerly failing configurations;
-the complete 341-configuration sweep must be rerun with the fixes in place.
+are 1.480 s for 100 KB in Emacs and 2.154 s in NeLisp. Seed 902510 verifies
+those fixes across all 341 generated configurations.
