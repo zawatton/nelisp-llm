@@ -723,6 +723,63 @@ auction; callers provide its selected candidates and byte budget."
                 (list :choices (append result nil) :outliers outliers
                       :pinned (mapcar #'car pinned))))))))))
 
+(defun nl-llm-quantize-simplify-pareto-candidates (candidates)
+  "Return b13726's Pareto/convex-hull simplification of CANDIDATES.
+Each candidate plist has integer :bytes, binary32 :error, and integer :type.
+The result sorts by bytes/error/type, keeps the least-error item at each byte
+count, drops non-improving errors, then removes non-convex interior points."
+  (unless (cl-every
+           (lambda (candidate)
+             (and (integerp (plist-get candidate :bytes))
+                  (>= (plist-get candidate :bytes) 0)
+                  (numberp (plist-get candidate :error))
+                  (integerp (plist-get candidate :type))))
+           candidates)
+    (error "Invalid Pareto candidate list"))
+  (let ((sorted
+         (sort (copy-sequence candidates)
+               (lambda (a b)
+                 (let ((ab (plist-get a :bytes)) (bb (plist-get b :bytes))
+                       (ae (plist-get a :error)) (be (plist-get b :error))
+                       (at (plist-get a :type)) (bt (plist-get b :type)))
+                   (or (< ab bb)
+                       (and (= ab bb)
+                            (or (< ae be) (and (= ae be) (< at bt))))))))))
+    (let ((unique nil) (last-bytes nil))
+      (dolist (candidate sorted)
+        (unless (equal (plist-get candidate :bytes) last-bytes)
+          (push candidate unique)
+          (setq last-bytes (plist-get candidate :bytes))))
+      (setq unique (nreverse unique))
+      (let ((best-error 1.0e+300) (improving nil))
+        (dolist (candidate unique)
+          (let ((error (plist-get candidate :error)))
+            (when (< error best-error)
+              (setq best-error error)
+              (push candidate improving))))
+        (setq improving (nreverse improving))
+        (if (< (length improving) 3)
+            improving
+          (let ((hull nil))
+            (dolist (candidate improving)
+              (let ((finished nil))
+                (while (and (>= (length hull) 2) (not finished))
+                (let* ((a (nth (- (length hull) 2) hull))
+                       (b (car (last hull)))
+                       (cross (- (* (- (float (plist-get b :bytes))
+                                             (float (plist-get a :bytes)))
+                                        (- (plist-get candidate :error)
+                                           (plist-get a :error)))
+                                 (* (- (float (plist-get candidate :bytes))
+                                       (float (plist-get a :bytes)))
+                                    (- (plist-get b :error)
+                                       (plist-get a :error))))))
+                  (if (<= cross 1.0e-12)
+                      (setq hull (butlast hull))
+                    (setq finished t)))))
+              (setq hull (append hull (list candidate))))
+            hull))))))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
