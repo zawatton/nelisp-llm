@@ -182,6 +182,15 @@ for index, (base, overrides) in enumerate(jobs):
                 # Keep a whitespace-before-symbol boundary in every broad
                 # reference matrix; this exposed a DeepSeek3 split mismatch.
                 data = "\u3000\u3000\uffe9".encode()
+            elif case_index in (2, 3, 4, 5, 6, 7):
+                # The GPT-4o regex has both number and whitespace alternatives
+                # in one pass. Exercise the whitespace backtracking boundary
+                # against digits, letters, punctuation, and the end of input.
+                text_shape = (" 652", "  652", "   652", "  word",
+                              "   !", "    ")
+                data = text_shape[case_index - 2].encode()
+            elif case_index == 8:
+                data = "word  1234567".encode()
             elif case_index % 8 == 0:
                 invalid = [b"\x80", b"\xc0\xaf", b"\xe0\x80\x80",
                            b"\xed\xa0\x80", b"\xf0\x80\x80\x80",

@@ -573,11 +573,70 @@ with `pre=deepseek-v3`, b13726 returns IDs `22441,22441,147362`; the current
 implementation returns `43429,147362`. Detokenized bytes are equal. A trial
 that split a trailing non-ASCII whitespace character fixed this case but
 broke the JoyAI two-NBSP fixture, so it was reverted; the source-level
-whitespace matching still needs a faithful port that handles both shapes.
+whitespace matching was subsequently ported to preserve the prior CJK pass
+boundary, as recorded below.
 
 The broad matrix generator now reserves case index 1 for the reference-backed
 shape `U+3000 U+3000 U+FFE9`, across every generated model. Seed 902502's
-Qwen2 / `deepseek-v3` eight-case subset reports two ID differences on each
-runtime, including this boundary; both detokenized byte columns still match.
-This is intentionally retained in the generator as a regression target while
-the DeepSeek3 whitespace split is unresolved.
+Qwen2 / `deepseek-v3` eight-case subset now passes after the source-order
+change below.
+
+## Source-order follow-up
+
+The Gemma4-family dispatch now follows the b13726 pre-tokenizer type even when
+the GGUF's tokenizer model is `gpt2`. This routes `gemma4`,
+`granite-embed-multi-311m`, `sarvam-moe`, and `domyn-small` through newline-only
+BPE. Qwen2 / `gemma4` seed 902501 and the full Emacs and NeLisp fixture suites
+pass after this port.
+
+The DeepSeek3 case is resolved by preserving the source's pass order: b13726
+splits number and CJK runs before applying the DeepSeek3 regexes. A whitespace
+run immediately before a CJK run is therefore at the end of its chunk; a run
+before a symbol remains in the DeepSeek3 regex chunk and follows its trailing
+whitespace alternative. The new seed 902502 Qwen2 / `deepseek-v3` subset has
+zero ID and detokenization differences across all eight inputs on both
+runtimes, including `U+3000 U+3000 U+FFE9` and the JoyAI NBSP shape. The full
+341-configuration seed 902502 matrix still reports 40 ID differences across
+2,704 inputs on each runtime; both detokenized byte columns have zero
+differences. First mismatches include `gpt-4o`, `jais-2`, `joyai-llm`,
+`kimi-k2`, and `minicpm5`.
+
+The latest complete fixture run passed on both runtimes: 1,838 model cases,
+127 core cases, 46 WPM cases, 127 SPM cases, 16 special cases, and four
+line-ending cases, all with zero differences. Its 100 KB encode measurements
+were 13.276 s in Emacs and 9.924 s in NeLisp. Both remain above the requested
+few-second target.
+
+The GPT-4o-family whitespace alternative shares a regex pass with `N{1,3}`.
+Its `\s+(?!\S)` branch can consume all but the last character of a whitespace
+run before non-whitespace, including before a digit; the separate Tiny Aya
+number pass leaves a different boundary. The Tekken callback now takes an
+explicit combined-number flag for GPT-4o, Llama 4, Kanana 2, Talkie, Inkling 2,
+Minimax M2, and Granite Embed Multi 97M. Reference-generated cases `" 652"`,
+`"  652"`, `"   652"`, `"  word"`, `"   !"`, and trailing spaces are in the
+matrix. The Qwen2 / GPT-4o seed 902502 eight-case subset now has zero ID and
+detokenization differences on Emacs and NeLisp. The full matrix has not been
+rerun with this change.
+
+## Follow-up from seed 902505
+
+The source-order fixes now cover the remaining identified classes. DeepSeek3
+keeps whitespace before both CJK and numeric runs inside the preceding pass
+chunk. Kimi K2 uses the combined number and whitespace callback. MiniCPM5 keeps
+its separate `num3` pass and accepts the source's one-character nonletter
+prefix before words. Jais-2 now splits whitespace with the source's descending
+512/256/128/64/32/16/8/4/1-2 cascade, leaving the final eligible ASCII space
+for its word or punctuation prefix alternative.
+
+Focused generated subsets passed with zero ID or detokenized-byte differences
+on Emacs and NeLisp: Qwen2 / GPT-4o, JoyAI-LLM, and Kimi K2 (seed 902505);
+Qwen2 / MiniCPM5 (seed 902504); and Qwen2 / Jais-2 (seed 902508), nine cases
+each. The generator now includes digit-adjacent and prefix whitespace shapes
+along with an invalid UTF-8 case. The complete 341-configuration matrix has
+not yet been rerun after these ports.
+
+The current Emacs fixture run passes 127 core, 46 WPM, 127 SPM, 16 special,
+1,838 model, and four line-ending cases with zero differences. Its 100 KB
+encode time is 1.680 s. NeLisp has passed the same core, WPM, SPM, and special
+groups; its model and line-ending counts are still running at the time of this
+entry.
