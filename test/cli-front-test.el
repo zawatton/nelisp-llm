@@ -1172,6 +1172,24 @@
   (nl-llm-cli-front--check "completion rejects options absent from reference inventory"
                            rejected))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (written "")
+       (result (nl-llm-completion-main
+                backend (list "-m" "probe.gguf" "--conversation"
+                              "--system-prompt" "system rule"
+                              "--prompt" "question")
+                (lambda (text) (setq written (concat written text)))))
+       (messages (funcall (plist-get backend :last-messages))))
+  (nl-llm-cli-front--check
+   "completion renders system and user conversation"
+   (and result
+        (equal written "ready<think>secret</think> STOP")
+        (equal (mapcar (lambda (message)
+                         (list (plist-get message :role)
+                               (plist-get message :content)))
+                       messages)
+               '(("system" "system rule") ("user" "question"))))))
+
 (let* ((directory (file-name-as-directory (make-temp-file "nl-llm-cli-glob-cap-" t)))
        (session (nl-llm-cli-session-new (nl-llm-cli-front--backend)))
        messages)

@@ -274,7 +274,16 @@ The prompt may come from `--prompt', `--file', or positional text."
                      prompt))
            (parameters (if conversation-set
                            (plist-put parsed :conversation-mode conversation)
-                         parsed)))
+                         parsed))
+           (prompt (if (and backend prompt conversation-set conversation)
+                       (nl-llm-cli--call
+                        backend :render
+                        (append
+                         (and (plist-get parsed :system_prompt)
+                              (list (list :role "system"
+                                          :content (plist-get parsed :system_prompt))))
+                         (list (list :role "user" :content prompt))))
+                     prompt)))
       (cond
        ((or (plist-get parsed :help) (plist-get parsed :usage))
         (funcall write-text nl-llm-args--completion-help) :help)
