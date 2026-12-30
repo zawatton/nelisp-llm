@@ -401,3 +401,6 @@ matches 80 reference cases on both runtimes.
 The BailingMoeV3 `set_vocab` override delegates to GPT-2 vocabulary setup;
 32 extracted-source calls confirm the operation and return behavior on both
 runtimes.
+The BailingMoeV3VL vision constructor checks non-null vision config,
+`disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
+cases match the constructor's values and failure conditions on both runtimes.

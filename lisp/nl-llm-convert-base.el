@@ -1306,6 +1306,18 @@ Return the rewritten name, or nil when the method drops the tensor."
    ((not (string-prefix-p "visual." name)) nil)
    (t name)))
 
+(defun nl-llm-convert-bailingmoe3vl-vision-init (vision-hparams)
+  "Apply b13726 BailingMoeV3VLVisionModel.__init__ config checks.
+Return the configured `image_emb_dim' value or signal the source error."
+  (when (or (null vision-hparams) (eq vision-hparams :null))
+    (error "AssertionError"))
+  (unless (eq (gethash "disable_merger_proj" vision-hparams) t)
+    (error "ValueError: BailingMoeV3VL requires disable_merger_proj=true"))
+  (let ((image-emb-dim (gethash "out_hidden_size" vision-hparams :null)))
+    (when (or (null image-emb-dim) (eq image-emb-dim :null))
+      (error "ValueError: BailingMoeV3VL vision config requires out_hidden_size"))
+    image-emb-dim))
+
 (defun nl-llm-convert-bailingmoe3-block-count (hparams no-mtp)
   "Return b13726 BailingMoeV3Model.__init__ block count."
   (+ (gethash "num_hidden_layers" hparams)
