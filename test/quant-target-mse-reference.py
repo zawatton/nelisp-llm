@@ -12,10 +12,11 @@ SOURCE = r'''#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <numeric>
 #include <vector>
 struct Row { std::vector<float> x,y; };
 struct Slice { int64_t nrows; bool has_values,has_acts; std::vector<float> values,acts; std::vector<Row> rows; };
-int main(){int count;std::cin>>count;while(count--){int ns;std::cin>>ns;std::vector<Slice>s(ns);for(auto&a:s){int nr;std::cin>>a.nrows>>nr>>a.has_values>>a.has_acts;a.rows.resize(nr);for(auto&r:a.rows){int n;std::cin>>n;r.x.resize(n);r.y.resize(n);for(int i=0;i<n;++i)std::cin>>r.x[i];for(int i=0;i<n;++i)std::cin>>r.y[i];}if(a.has_values){int n;std::cin>>n;a.values.resize(n);for(float&v:a.values)std::cin>>v;}if(a.has_acts){int n;std::cin>>n;a.acts.resize(n);for(float&v:a.acts)std::cin>>v;}}double total=0.0,wcetotal=0.0;for(auto&a:s){double slice=0.0,wceslice=0.0;for(auto&r:a.rows){double norm=0.0,err=0.0,bias=0.0,bias_err=0.0;for(size_t i=0;i<r.x.size();++i){float x=r.x[i];double d=(double)r.y[i]-(double)x;if(a.has_values&&a.has_acts){double act=(double)a.acts[i];double variance=std::max(0.0,(double)a.values[i]-act*act);norm+=variance*(double)x*(double)x;bias+=act*(double)x;double w=(double)std::max(0.0f,a.values[i]);err+=w*d*d;bias_err+=act*d;}else if(a.has_values){float w=std::max(0.0f,a.values[i]);float wx=w*x;norm+=(double)(wx*x);err+=(double)w*d*d;}else{norm+=(double)(x*x);err+=d*d;}}if(a.has_values&&a.has_acts){norm+=bias*bias;err+=bias_err*bias_err;}slice+=norm>1e-12?err/norm:0.0;if(a.has_values){double dot=0.0,nx=0.0,ny=0.0;for(size_t i=0;i<r.x.size();++i){double w=std::max(0.0f,a.values[i]);double x=r.x[i],y=r.y[i],yw=y*w;dot+=x*yw;ny+=y*yw;nx+=x*x*w;}double p=nx*ny,cs=p<=1e-12?(nx<=1e-12&&ny<=1e-12?1.0:0.0):dot/std::sqrt(p);cs=std::min(1.0,std::max(-1.0,cs));wceslice+=(1.0-cs);}}if(!a.rows.empty()){total+=slice/(double)a.rows.size()*(double)a.nrows;wcetotal+=wceslice/(double)a.rows.size()*(double)a.nrows;}}std::cout<<std::setprecision(17)<<total<<" "<<wcetotal<<"\n";}}
+int main(){int count;std::cin>>count;while(count--){int ns;std::cin>>ns;std::vector<Slice>s(ns);for(auto&a:s){int nr;std::cin>>a.nrows>>nr>>a.has_values>>a.has_acts;a.rows.resize(nr);for(auto&r:a.rows){int n;std::cin>>n;r.x.resize(n);r.y.resize(n);for(int i=0;i<n;++i)std::cin>>r.x[i];for(int i=0;i<n;++i)std::cin>>r.y[i];}if(a.has_values){int n;std::cin>>n;a.values.resize(n);for(float&v:a.values)std::cin>>v;}if(a.has_acts){int n;std::cin>>n;a.acts.resize(n);for(float&v:a.acts)std::cin>>v;}}double total=0.0,wcetotal=0.0;for(auto&a:s){std::vector<double> mse;double wceslice=0.0;for(auto&r:a.rows){double norm=0.0,err=0.0,bias=0.0,bias_err=0.0;for(size_t i=0;i<r.x.size();++i){float x=r.x[i];double d=(double)r.y[i]-(double)x;if(a.has_values&&a.has_acts){double act=(double)a.acts[i];double variance=std::max(0.0,(double)a.values[i]-act*act);norm+=variance*(double)x*(double)x;bias+=act*(double)x;double w=(double)std::max(0.0f,a.values[i]);err+=w*d*d;bias_err+=act*d;}else if(a.has_values){float w=std::max(0.0f,a.values[i]);float wx=w*x;norm+=(double)(wx*x);err+=(double)w*d*d;}else{norm+=(double)(x*x);err+=d*d;}}if(a.has_values&&a.has_acts){norm+=bias*bias;err+=bias_err*bias_err;}mse.push_back(norm>1e-12?err/norm:0.0);if(a.has_values){double dot=0.0,nx=0.0,ny=0.0;for(size_t i=0;i<r.x.size();++i){double w=std::max(0.0f,a.values[i]);double x=r.x[i],y=r.y[i],yw=y*w;dot+=x*yw;ny+=y*yw;nx+=x*x*w;}double p=nx*ny,cs=p<=1e-12?(nx<=1e-12&&ny<=1e-12?1.0:0.0):dot/std::sqrt(p);cs=std::min(1.0,std::max(-1.0,cs));wceslice+=(1.0-cs);}}if(!mse.empty()){double mean;if(mse.size()<100){mean=std::accumulate(mse.begin(),mse.end(),0.0)/(double)mse.size();}else{size_t k=(size_t)((double)mse.size()*0.01);std::nth_element(mse.begin(),mse.begin()+k,mse.end());std::nth_element(mse.begin()+k,mse.end()-k,mse.end());double sum=std::accumulate(mse.begin()+k,mse.end()-k,0.0);mean=sum/std::max(1.0,(double)(mse.size()-2*k));}total+=mean*(double)a.nrows;wcetotal+=wceslice/(double)a.rows.size()*(double)a.nrows;}}std::cout<<std::setprecision(17)<<total<<" "<<wcetotal<<"\n";}}
 '''
 
 def f32(x):
@@ -28,6 +29,10 @@ cases = [
     [(3, [([0.0], [1.0]), ([2.0], [1.0])], [1.0], None)],
     [(4, [([1.0], [1.25]), ([0.0], [0.0]), ([-2.0], [-1.0])], [-1.0], [0.5])],
 ]
+for row_count in (99, 100, 199, 200):
+    trim_rows = [([1.0], [1.0])] * (row_count - 2)
+    trim_rows += [([1.0], [2.0]), ([1.0], [4.0])]
+    cases.append([(1, trim_rows, None, None)])
 for seed in (11, 29, 7851, 657520, 987654321):
     rng = random.Random(seed)
     for _ in range(40):
