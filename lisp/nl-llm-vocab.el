@@ -356,7 +356,7 @@ IDS maps token spellings to IDs."
          (merges0 (nl-llm-vocab--get getter "merges"))
          (ids (make-hash-table :test 'equal :size (max 1 (length pieces))))
          (merges (make-hash-table :test 'equal :size (max 1 (length merges0))))
-         (pair-ranks (make-hash-table :test 'eql :size (max 1 (length merges0))))
+         (pair-ranks (make-hash-table :test 'equal :size (max 1 (length merges0))))
          (byte-ids (make-vector 256 nil))
          (byte-symbols (make-vector 256 nil))
          (symbol-bytes (make-hash-table :test 'eql :size 256))
@@ -401,15 +401,11 @@ IDS maps token spellings to IDs."
         (let ((m (aref merges0 i)))
           (when (stringp m)
             (puthash m i merges)
-            (let ((split (string-match " " m)))
+            (let ((split (and (> (length m) 1) (string-match " " m 1))))
               (when split
-                (let* ((left (gethash (substring m 0 split) ids))
-                       (right (gethash (substring m (1+ split)) ids))
-                       (merged (and left right
-                                    (gethash (concat (substring m 0 split)
-                                                     (substring m (1+ split))) ids))))
-                  (when (and left right merged)
-                    (puthash (+ (* left n) right) (cons i merged) pair-ranks)))))))))
+                (let ((left (substring m 0 split))
+                      (right (substring m (1+ split))))
+                  (puthash (cons left right) i pair-ranks))))))))
     (setq special-ids (nl-llm-vocab--special-id-table getter model n ids))
     (let ((control-ids '("eot_token_id" "eom_token_id" "fim_pre_token_id"
                          "fim_suf_token_id" "fim_mid_token_id" "fim_pad_token_id"
@@ -862,28 +858,31 @@ Each result is a cons whose car is `raw' or `token'."
             (when (< start i)
               (setq out (nconc out (nl-llm-vocab--default-bpe-before-number
                                     (substring text start i)))))
-            (let ((end i))
-              (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
+            (let ((end i) (ascii-run (<= ?0 (aref text i) ?9)))
+              (while (and (< i n) (nl-llm-unicode-digit-p (aref text i))
+                          (eq ascii-run (<= ?0 (aref text i) ?9)))
                 (setq i (1+ i)))
-              (while (< end i)
-                (let ((limit (min i (+ end 3))))
-                  (setq out (nconc out (list (substring text end limit))))
-                  (setq end limit))))
-            (setq start i))
+              (if ascii-run
+                  (while (< end i)
+                    (let ((limit (min i (+ end 3))))
+                      (setq out (nconc out (list (substring text end limit))))
+                      (setq end limit)))
+                (setq out (nconc out (list (substring text end i)))))
+            (setq start i)))
         (if (or (nl-llm-unicode-punct-p (aref text i))
-              (memq (aref text i) '(?$ ?+ ?< ?> ?= ?^ ?~ ?|)))
-          (progn
-            (when (< start i)
-              (setq out (nconc out (nl-llm-vocab--gpt2-chunks
-                                    (substring text start i) t))))
-            (setq start i)
-            (while (and (< i n)
-                        (or (nl-llm-unicode-punct-p (aref text i))
-                            (memq (aref text i) '(?$ ?+ ?< ?> ?= ?^ ?~ ?|))))
-              (setq i (1+ i)))
-            (setq out (nconc out (list (substring text start i))))
-            (setq start i))
-        (setq i (1+ i)))))
+                (memq (aref text i) '(?$ ?+ ?< ?> ?= ?^ ?~ ?|)))
+            (progn
+              (when (< start i)
+                (setq out (nconc out (nl-llm-vocab--gpt2-chunks
+                                      (substring text start i) t))))
+              (setq start i)
+              (while (and (< i n)
+                          (or (nl-llm-unicode-punct-p (aref text i))
+                              (memq (aref text i) '(?$ ?+ ?< ?> ?= ?^ ?~ ?|))))
+                (setq i (1+ i)))
+              (setq out (nconc out (list (substring text start i))))
+              (setq start i))
+          (setq i (1+ i)))))
     (when (< start n)
       (setq out (nconc out (nl-llm-vocab--gpt2-chunks (substring text start n) t))))
     out))
@@ -1891,30 +1890,24 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                       (nreverse out))
                   (mapcar #'char-to-string (string-to-list text))))
          (n (length parts)) (nodes (vconcat parts))
-         (node-ids (make-vector n nil))
          (prev (make-vector n nil)) (next (make-vector n nil))
          (version (make-vector n 0)) (heap (make-vector (+ 4 (* 3 n)) nil))
          (hsize 0) (i 0) (out nil))
     (while (< i n)
-      (aset node-ids i (nl-llm-vocab--id v (aref nodes i)))
       (when (> i 0) (aset prev i (1- i)))
       (when (< (1+ i) n) (aset next i (1+ i)))
       (setq i (1+ i)))
     (cl-labels
         ((add-pair (left right)
            (when (and left right)
-             (let* ((left-id (aref node-ids left))
-                    (right-id (aref node-ids right))
-                    (entry (and left-id right-id
-                                (gethash (+ (* left-id (length (nl-llm-vocab-pieces v)))
-                                            right-id)
-                                         (nl-llm-vocab-pair-ranks v)))))
-               (when entry
+             (let ((rank (gethash (cons (aref nodes left) (aref nodes right))
+                                  (nl-llm-vocab-pair-ranks v))))
+               (when rank
                  (setq hsize
                        (nl-llm-vocab--heap-put
                         heap hsize
-                        (vector (car entry) left right (aref version left)
-                                (aref version right) (cdr entry)))))))))
+                        (vector rank left right (aref version left)
+                                (aref version right)))))))))
       (setq i 0)
       (while (< (1+ i) n) (add-pair i (1+ i)) (setq i (1+ i)))
       (while (> hsize 0)
@@ -1924,8 +1917,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
           (when (and (eq (aref next left) right)
                      (= (aref pair 3) (aref version left))
                      (= (aref pair 4) (aref version right)))
-            (aset node-ids left (aref pair 5))
-            (aset nodes left (aref (nl-llm-vocab-pieces v) (aref pair 5)))
+            (aset nodes left (concat (aref nodes left) (aref nodes right)))
             (aset next left (aref next right))
             (when (aref next right) (aset prev (aref next right) left))
             (aset next right nil)
@@ -1936,7 +1928,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
     (setq i 0)
     (while (and (< i n) (aref prev i)) (setq i (1+ i)))
     (while (and i (< i n))
-      (let* ((p (aref nodes i)) (id (aref node-ids i)))
+      (let* ((p (aref nodes i)) (id (nl-llm-vocab--id v p)))
         (if id
             (push id out)
           (if unknown-token
@@ -2037,9 +2029,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
 
 (defun nl-llm-vocab--bpe (v text &optional unknown-token)
   "Apply ranked adjacent merges to TEXT and return ids."
-  (or (nl-llm-vocab--bpe-repeated-run v text unknown-token)
-      (nl-llm-vocab--bpe-repeated-pair-run v text unknown-token)
-      (nl-llm-vocab--bpe-generic v text unknown-token)))
+  (nl-llm-vocab--bpe-generic v text unknown-token))
 
 (defun nl-llm-vocab--han-p (c)
   "Return non-nil for the Han ranges used by llama.cpp WPM."
@@ -2323,22 +2313,55 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
         (setq i best-end)))
     (nreverse out)))
 
+(defun nl-llm-vocab--escape-space-bytes (text)
+  "Replace ASCII spaces in TEXT with metaspace while preserving raw bytes."
+  (let* ((bytes (nl-llm-vocab--bytes text))
+         (metaspace (nl-llm-vocab--bytes "▁"))
+         (i 0) (start 0) (n (length bytes)) parts)
+    (while (< i n)
+      (if (= (aref bytes i) 32)
+          (progn
+            (when (< start i) (push (substring bytes start i) parts))
+            (push metaspace parts)
+            (setq i (1+ i) start i))
+        (setq i (1+ i))))
+    (when (< start n) (push (substring bytes start n) parts))
+    (apply #'concat (nreverse parts))))
+
+(defun nl-llm-vocab--spm-symbols (text)
+  "Split TEXT into raw symbols using b13726 unicode_len_utf8."
+  (let* ((bytes (nl-llm-vocab--escape-space-bytes text))
+         (n (length bytes)) (i 0) parts)
+    (while (< i n)
+      (let* ((lead (aref bytes i))
+             (width (aref [1 1 1 1 1 1 1 1 1 1 1 1 2 2 3 4]
+                          (ash lead -4)))
+             (end (min n (+ i width))))
+        (push (substring bytes i end) parts)
+        (setq i end)))
+    (nreverse parts)))
+
+(defun nl-llm-vocab--spm-id (v bytes)
+  "Return V's token id for valid UTF-8 BYTES, or nil."
+  (let ((text (nl-llm-vocab--decode-utf8-replacement bytes)))
+    (when (equal bytes (nl-llm-vocab--bytes text))
+      (nl-llm-vocab--id v text))))
+
 (defun nl-llm-vocab--spm (v text)
   "Encode normalized SPM TEXT by b13726 score-priority merges."
-  (let* ((normalized (replace-regexp-in-string " " "▁" text t t))
-         (n (length normalized)) (texts (make-vector n nil))
+  (let* ((parts (nl-llm-vocab--spm-symbols text))
+         (n (length parts)) (texts (vconcat parts))
          (prev (make-vector n nil)) (next (make-vector n nil))
          (alive (make-vector n t)) (heap (make-vector (max 1 (* 3 n)) nil))
          (size 0) (i 0) out)
     (dotimes (k n)
-      (aset texts k (char-to-string (aref normalized k)))
       (aset prev k (and (> k 0) (1- k)))
       (aset next k (and (< k (1- n)) (1+ k))))
     (cl-labels
         ((add-pair (left right)
            (when (and left right (aref alive left) (aref alive right))
              (let* ((text (concat (aref texts left) (aref texts right)))
-                    (id (nl-llm-vocab--id v text)))
+                    (id (nl-llm-vocab--spm-id v text)))
                (when (and id (nl-llm-vocab-scores v)
                           (< id (length (nl-llm-vocab-scores v))))
                  (let ((score (aref (nl-llm-vocab-scores v) id)))
@@ -2364,7 +2387,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
     (while (and (< i n) (aref prev i)) (setq i (1+ i)))
     (while (< i n)
       (let* ((text (aref texts i))
-             (id (nl-llm-vocab--id v text)))
+             (id (nl-llm-vocab--spm-id v text)))
         (if id (push id out)
           (let ((bytes (nl-llm-vocab--bytes (aref texts i))))
             (dotimes (j (length bytes))
@@ -2378,7 +2401,9 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
   (when (equal (nl-llm-vocab-pre v) "soprano")
     (setq text (nl-llm-vocab--soprano-normalize text)))
   (when (nl-llm-vocab-escape-whitespaces v)
-    (setq text (replace-regexp-in-string " " "▁" text t t)))
+    (setq text (if (member (nl-llm-vocab-model v) '("llama" "llama-spm"))
+                   (nl-llm-vocab--escape-space-bytes text)
+                 (replace-regexp-in-string " " "▁" text t t))))
   (if (member (nl-llm-vocab-model v) '("llama" "llama-spm"))
       (nl-llm-vocab--spm v text)
     (if (equal (nl-llm-vocab-model v) "bert")
@@ -2539,13 +2564,17 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
 (defun nl-llm-vocab-encode (v string &optional add-special parse-special)
   "Encode STRING with V and return a vector of token ids.
 ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
-  (let* ((string (if (multibyte-string-p string) string
-                   (nl-llm-vocab--decode-utf8-replacement string)))
+  (let* ((model (nl-llm-vocab-model v))
+         (spm (member model '("llama" "llama-spm")))
+         (string (if (multibyte-string-p string) string
+                   (let ((decoded (nl-llm-vocab--decode-utf8-replacement string)))
+                     (if (and spm
+                              (not (equal string (nl-llm-vocab--bytes decoded))))
+                         string
+                       decoded))))
          (gc-cons-threshold (if (> (length string) 4096)
                                 (max gc-cons-threshold (* 64 1024 1024))
                               gc-cons-threshold))
-         (model (nl-llm-vocab-model v))
-         (spm (member model '("llama" "llama-spm")))
          (wpm (equal model "bert"))
          (bos (gethash "bos_token_id" (nl-llm-vocab-special-ids v)))
          (eos (gethash "eos_token_id" (nl-llm-vocab-special-ids v)))
@@ -2560,16 +2589,18 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
             (push (cdr fragment) out)
           (let ((text (cdr fragment)))
             (when spm
-              (setq text (replace-regexp-in-string " " "▁" text t t))
+              (setq text (nl-llm-vocab--escape-space-bytes text))
               (when (and prepend (or (not prepend-first)
-                                     (not (string-prefix-p "▁" text))))
-                (setq text (concat "▁" text)))
+                                     (not (string-prefix-p
+                                           (nl-llm-vocab--bytes "▁") text))))
+                (setq text (concat (nl-llm-vocab--bytes "▁") text)))
               (setq prepend (and (not prepend-first)
                                  (nl-llm-vocab-add-space-prefix v))))
             (when (and (equal (nl-llm-vocab-metaspace-prepend-scheme v) "first")
-                       first-raw (not (string-prefix-p "▁" text))
+                       first-raw
+                       (not (string-prefix-p (if spm (nl-llm-vocab--bytes "▁") "▁") text))
                        (or spm (nl-llm-vocab-escape-whitespaces v)))
-              (setq text (concat "▁" text)))
+              (setq text (concat (if spm (nl-llm-vocab--bytes "▁") "▁") text)))
             (setq first-raw nil)
             (when (and (not spm) (nl-llm-vocab-escape-whitespaces v))
               (setq text (replace-regexp-in-string " " "▁" text t t)))

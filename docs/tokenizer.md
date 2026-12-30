@@ -11,11 +11,11 @@ malformed UTF-8 shapes alongside varied valid text.
 
 The line oracle is `test/llm-tokenizer-fuzz-ref.cpp`, with generated input from
 `test/llm-tokenizer-fuzz-gen.py` and Lisp runner `test/llm-tokenizer-fuzz.el`.
-Seed 87325 (Aquila, 120 cases) and seed 87327 (BERT BGE, 120 cases) each had
-zero id, unparse-detokenize, and plain-detokenize differences on Emacs and
-NeLisp. The Emacs fixture groups for GPT-2, WPM, SPM, special tokens, and the
-100 KB timing sample passed; that sample took 0.883 s. The broad all-vocabulary
-and multi-seed acceptance sweep remains outstanding.
+Seed 87328 targeted runs for GPT-NeoX and Baichuan (120 cases each) had zero
+id, unparse-detokenize, and plain-detokenize differences on Emacs and NeLisp,
+including malformed UTF-8. The full Emacs fixture suite passed: 1,578 model
+cases had zero differences, and 100 KB encoding took 1.665 s. The broad
+all-vocabulary and multi-seed acceptance sweep remains outstanding.
 
 The `gpt-2` + `whitespace` generated variant aborts inside reference
 `find_bpe_rank` because a merge operand contains a space. The runner records
