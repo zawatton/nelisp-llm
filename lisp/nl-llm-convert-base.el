@@ -1106,6 +1106,31 @@ weight and bias tensors into the contiguous query, key, and value layout."
               (/ (gethash "hidden_size" hparams)
                  (gethash "num_attention_heads" hparams)))))
 
+(defun nl-llm-convert-baichuan-modify-pack (data name block-id hparams)
+  "Apply b13726 BaichuanModel.modify_tensors to packed QKV DATA.
+Return the mapped query, key, and value tensor pairs for W_pack. Other names
+signal the recursion failure produced by the source method's self-delegation."
+  (let ((heads (gethash "num_attention_heads" hparams))
+        (heads-kv (gethash "num_key_value_heads" hparams
+                           (gethash "num_attention_heads" hparams))))
+    (if (and (integerp block-id)
+             (equal name (format "model.layers.%d.self_attn.W_pack.weight" block-id)))
+        (let ((q-name (nl-llm-convert--format-tensor-template
+                       (cdr (assoc-string "ATTN_Q" nl-llm-convert--tensor-names)) block-id))
+              (k-name (nl-llm-convert--format-tensor-template
+              (cdr (assoc-string "ATTN_K" nl-llm-convert--tensor-names)) block-id))
+              (v-name (nl-llm-convert--format-tensor-template
+              (cdr (assoc-string "ATTN_V" nl-llm-convert--tensor-names)) block-id)))
+          (setq q-name (concat q-name ".weight")
+                k-name (concat k-name ".weight")
+                v-name (concat v-name ".weight"))
+          (list (cons q-name (nl-llm-convert-baichuan-reverse-hf-permute-part
+                              data 0 heads heads))
+                (cons k-name (nl-llm-convert-baichuan-reverse-hf-permute-part
+                              data 1 heads heads-kv))
+                (cons v-name (nl-llm-convert-baichuan-reverse-hf-part data 2))))
+      (error "RecursionError: maximum recursion depth exceeded"))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

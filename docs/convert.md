@@ -332,4 +332,7 @@ shims because PyTorch is not installed in this environment.
 Baichuan's three reverse-permutation helpers match 69 source executions over
 rank-one through rank-three tensors, part slicing, and KV head ratios. Its
 SentencePiece delegation and model-specific GGUF metadata match 65 source
-executions for varied hidden and attention widths.
+executions for varied hidden and attention widths. The packed `W_pack` QKV
+export method matches 65 source executions, including different query and KV
+head counts; its non-packed branch follows the source's self-delegation and
+raises `RecursionError` as the reference does.
