@@ -2727,7 +2727,8 @@
                                                         :properties (:flag (:type "boolean")
                                                                      :count (:type "integer"))
                                                         :required ("flag"))
-                                               :minItems 1 :maxItems 3))))
+                                               :minItems 1 :maxItems 3)
+                                :empty-details (:type "object"))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
