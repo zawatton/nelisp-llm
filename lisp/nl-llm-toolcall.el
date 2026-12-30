@@ -373,8 +373,15 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                       (while (and (< end size) (not (memq (aref text end) '(?, ?} ?\] ?\s ?\t ?\r ?\n))))
                         (setq end (1+ end)))
                       (when (= end at) (signal 'invalid-read-syntax (list "empty Gemma 4 value")))
-                      (let ((raw (substring text at end)))
-                        (list (if (string= raw "null") nil (nl-llm-toolcall--value raw)) end)))))))
+                      (let* ((raw (substring text at end))
+                             (value
+                              (condition-case nil
+                                  (json-parse-string raw :object-type 'plist :array-type 'list
+                                                     :null-object nil :false-object :false)
+                                (error :invalid))))
+                        (unless (or (null value) (memq value '(t :false)) (numberp value))
+                          (signal 'invalid-read-syntax (list "invalid Gemma 4 value")))
+                        (list value end)))))))
       (condition-case nil
           (let* ((value (parse start)) (end (skip (cadr value))))
             (if (or (= end size) (string-prefix-p "<tool_call|>" (substring text end)))
@@ -385,20 +392,26 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--scan-gemma4 (text partial)
   "Scan Gemma 4 `<|tool_call>' dict calls in TEXT."
-  (let ((at 0) calls spans)
+  (let ((at 0) calls spans invalid)
     (while (string-match (regexp-quote "<|tool_call>") text at)
       (let* ((start (match-beginning 0)) (body (match-end 0))
              (close (string-match (regexp-quote "<tool_call|>") text body))
              (header (and close (string-match "call:\\([[:alnum:]_.-]+\\)[ \t\r\n]*{" text body)))
              (name (and header (match-string 1 text)))
              (object-start (and header (1- (match-end 0))))
-             (parsed (and object-start (nl-llm-toolcall--gemma4-value text object-start partial))))
+             (parsed (and object-start
+                          (condition-case nil
+                              (nl-llm-toolcall--gemma4-value text object-start partial)
+                            (error nil)))))
         (if (or (null close) (null parsed) (> (cadr parsed) close))
-            (setq at (length text))
+            (progn
+              (when (and close header (not partial))
+                (setq invalid t))
+              (setq at (length text)))
           (push (nl-llm-toolcall--call nil name (car parsed)) calls)
           (push (cons start (+ close (length "<tool_call|>"))) spans)
           (setq at (+ close (length "<tool_call|>"))))))
-    (list (nreverse calls) (nreverse spans))))
+    (list (nreverse calls) (nreverse spans) invalid)))
 
 (defun nl-llm-toolcall--scan-functionary-v3-2 (text partial)
   "Scan Functionary v3.2 recipient lines and JSON argument objects in TEXT."
@@ -2048,6 +2061,7 @@ markers remain in content until their call can be parsed."
                       (list (car scanned)
                             (make-list (length (car scanned)) (car (cadr scanned))))
                     scanned))
+         (gemma-invalid (and (eq format 'gemma4) (nth 2 scanned)))
          (text (if (and (eq format 'harmony-xml)
                         (not (nl-llm-toolcall-parser-parallel-tool-calls parser))
                         (car scanned) (cadr scanned)
@@ -2251,9 +2265,9 @@ markers remain in content until their call can be parsed."
                            (cadr reason))
                    reason)))
     (ignore partial)
-    (list :content (if (or functionary-invalid llm-jp-invalid) "" (car reason))
-          :reasoning (if (or functionary-invalid llm-jp-invalid) "" (cadr reason))
-          :tool-calls (if (or functionary-invalid llm-jp-invalid) nil calls)
+    (list :content (if (or functionary-invalid llm-jp-invalid gemma-invalid) "" (car reason))
+          :reasoning (if (or functionary-invalid llm-jp-invalid gemma-invalid) "" (cadr reason))
+          :tool-calls (if (or functionary-invalid llm-jp-invalid gemma-invalid) nil calls)
           :invalid-utf8 (nl-llm-peg--public-invalid-utf8 (cadr decoded)))))
 
 (defun nl-llm-toolcall-trigger-words (parser)
