@@ -102,7 +102,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `GPTNeoXForCausalLM` | `GPTNeoXModel` | `conversion/gptneox.py (text:gptneox)` | — |
 | not done | `GPTRefactForCausalLM` | `RefactModel` | `conversion/refact.py (text:refact)` | — |
 | done | `Gemma2ForCausalLM` | `Gemma2Model` | `conversion/gemma.py (text:gemma)` | `test/convert-gemma2-test.el`<br>`test/convert-gemma2-vocab-test.el`<br>`test/convert-gemma-filter-test.el`<br>`test/convert-gemma-modify-test.el` |
-| not done | `Gemma3ForCausalLM` | `Gemma3Model` | `conversion/gemma.py (text:gemma)` | — |
+| done | `Gemma3ForCausalLM` | `Gemma3Model` | `conversion/gemma.py (text:gemma)` | `test/convert-gemma3-parameters-test.el`<br>`test/convert-gemma3-vocab-test.el`<br>`test/convert-gemma3-modify-test.el` |
 | not done | `Gemma3ForConditionalGeneration` | `Gemma3VisionModel` | `conversion/gemma.py (mmproj:gemma)` | — |
 | not done | `Gemma3TextModel` | `EmbeddingGemma` | `conversion/gemma.py (text:gemma)` | — |
 | not done | `Gemma3nForCausalLM` | `Gemma3NModel` | `conversion/gemma.py (text:gemma)` | — |
