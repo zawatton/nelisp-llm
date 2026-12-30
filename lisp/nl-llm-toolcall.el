@@ -3707,37 +3707,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (when value-union
           (let ((alternatives nil) (branch-rules nil))
             (cl-loop for branch in value-union for branch-index from 0 do
-                     (let* ((branch-type (plist-get branch :type))
-                            (branch-name (format "%s-%d" value-name branch-index))
-                            (branch-properties (plist-get branch :properties))
-                            (branch-items (plist-get branch :items))
-                            (branch-value
-                             (cond ((equal branch-type "integer") "integer")
-                                   ((equal branch-type "number") "number")
-                                   ((equal branch-type "boolean") "boolean")
-                                   ((equal branch-type "null") "null")
-                                   ((equal branch-type "string") "string")
-                                   ((and (equal branch-type "object") branch-properties)
-                                    (let ((nested
-                                           (nl-llm-toolcall--harmony-xml-object-schema-rules
-                                            branch branch-name quote)))
-                                      (setq branch-rules
-                                            (append branch-rules (car nested))
-                                            types (append (cdr nested) types))
-                                      branch-name))
-                                   ((and (equal branch-type "array") branch-items)
-                                    (let ((nested
-                                           (nl-llm-toolcall--harmony-xml-nested-array-rules
-                                            branch branch-name quote)))
-                                      (setq branch-rules
-                                            (append branch-rules (car nested))
-                                            types (append (cdr nested) types))
-                                      branch-name))
-                                   ((equal branch-type "object") "object")
-                                   ((equal branch-type "array") "array")
-                                   (t "json-value"))))
-               (push branch-value alternatives)
-               (when branch-type (push branch-type types))))
+                     (let ((result
+                            (nl-llm-toolcall--harmony-xml-union-branch
+                             branch (format "%s-%d" value-name branch-index) quote)))
+                       (push (car result) alternatives)
+                       (setq branch-rules (append branch-rules (cadr result))
+                             types (append (nth 2 result) types))))
             (push (format "%s ::= %s\n" value-name
                           (mapconcat #'identity (nreverse alternatives) " | "))
                   rules)
