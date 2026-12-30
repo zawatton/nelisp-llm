@@ -4113,6 +4113,72 @@ source and target types match, return the original payload bytes."
               (insert encoded)))
           (buffer-substring-no-properties (point-min) (point-max)))))))
 
+(defun nl-llm-quantize-convert-gguf-tensor-to-file
+    (directory tensor target-type file &optional imatrix)
+  "Convert TENSOR in DIRECTORY to TARGET-TYPE and append it to FILE by row.
+This keeps only one decoded and encoded row resident while writing a model."
+  (let* ((source-name (plist-get tensor :type))
+         (source (nl-llm-ggml-type source-name))
+         (target (nl-llm-ggml-type target-type))
+         (source-symbol (intern (plist-get source :name)))
+         (target-symbol (intern (plist-get target :name)))
+         (dimensions (plist-get tensor :dimensions))
+         (row-elements (car dimensions))
+         (elements (plist-get tensor :elements))
+         (rows-per-expert (or (cadr dimensions) 1))
+         (experts (* (or (nth 2 dimensions) 1)
+                     (or (nth 3 dimensions) 1)))
+         (imatrix-size (* row-elements experts))
+         (imatrix
+          (if (and imatrix (not (eq source-symbol target-symbol))
+                   (sequencep imatrix) (/= (length imatrix) imatrix-size)
+                   (member (plist-get tensor :name)
+                           '("token_embd.weight" "per_layer_token_embd.weight")))
+              nil imatrix))
+         (rows (/ elements row-elements)))
+    (unless (and (integerp elements) (> elements 0)
+                 (= (% elements row-elements) 0)
+                 (or (eq source-symbol target-symbol) (null imatrix)
+                     (and (sequencep imatrix)
+                          (= (length imatrix) imatrix-size))))
+      (error "Invalid GGUF tensor conversion arguments for %s"
+             (plist-get tensor :name)))
+    (if (eq source-symbol target-symbol)
+        (let ((position 0) (total (plist-get tensor :byte-size)))
+          (while (< position total)
+            (let ((count (min 1048576 (- total position))))
+              (nl-llm-quantize--gguf-write-bytes
+               file (nl-llm-quantize-read-gguf-tensor-range
+                     directory tensor position count) t)
+              (setq position (+ position count))))
+          total)
+      (let* ((source-block (plist-get source :block))
+             (source-bytes (plist-get source :bytes))
+             (target-block (plist-get target :block))
+             (target-bytes (plist-get target :bytes))
+             (output-size (* (/ elements target-block) target-bytes)))
+        (unless (and (= (% row-elements source-block) 0)
+                     (= (% row-elements target-block) 0))
+          (error "GGUF row width is not aligned for %s -> %s"
+                 source-symbol target-symbol))
+        (dotimes (row rows)
+          (let* ((input-size (* (/ row-elements source-block) source-bytes))
+                 (raw (nl-llm-quantize-read-gguf-tensor-range
+                       directory tensor (* row input-size) input-size))
+                 (values (nl-llm-ggml-decode source-symbol raw row-elements))
+                 (weight-offset (and imatrix
+                                     (* (/ row rows-per-expert) row-elements)))
+                 (weights (and weight-offset
+                               (cl-subseq imatrix weight-offset
+                                          (+ weight-offset row-elements))))
+                 (encoded (nl-llm-ggml-encode target-symbol values weights))
+                 (expected-size (* (/ row-elements target-block) target-bytes)))
+            (unless (= (length encoded) expected-size)
+              (error "GGUF encoder returned the wrong row size for %s"
+                     (plist-get tensor :name)))
+            (nl-llm-quantize--gguf-write-bytes file encoded t)))
+        output-size))))
+
 (defun nl-llm-quantize--gguf-pack-uint (value width)
   "Encode unsigned VALUE in WIDTH little-endian bytes."
   (unless (and (integerp value) (>= value 0) (< value (ash 1 (* 8 width))))
@@ -4276,7 +4342,8 @@ Each override is a (KEY :type TYPE :value VALUE) entry."
                                               &optional metadata-overrides)
   "Write DIRECTORY to OUTPUT, replacing payloads named by REPLACEMENTS.
 DIRECTORY is returned by `nl-llm-quantize-read-gguf-directory'. REPLACEMENTS
-is an alist of tensor name to plists containing :type and exact unibyte :bytes.
+is an alist of tensor name to plists containing :type and either exact
+unibyte :bytes or a :stream callback that appends the payload to a file.
 Optional METADATA-OVERRIDES is an alist of key to plists containing :type and
 :value; existing entries keep their position and new keys are appended.
 Tensors without replacements are copied from the source in bounded chunks.
@@ -4310,7 +4377,10 @@ Return the output's parsed GGUF directory after atomically installing it."
     (dolist (entry replacements)
       (unless (and (consp entry) (stringp (car entry))
                    (listp (cdr entry)) (plist-member (cdr entry) :type)
-                   (plist-member (cdr entry) :bytes)
+                   (or (and (plist-member (cdr entry) :bytes)
+                            (stringp (plist-get (cdr entry) :bytes)))
+                       (and (plist-member (cdr entry) :stream)
+                            (functionp (plist-get (cdr entry) :stream))))
                    (not (gethash (car entry) replacement-table)))
         (error "Invalid or duplicate GGUF tensor replacement %S" entry))
       (puthash (car entry) (cdr entry) replacement-table))
@@ -4328,11 +4398,13 @@ Return the output's parsed GGUF directory after atomically installing it."
              (dimensions (plist-get tensor :dimensions))
              (elements (plist-get tensor :elements))
              (payload (and replacement (plist-get replacement :bytes)))
+             (stream (and replacement (plist-get replacement :stream)))
              (byte-size (* (/ elements block) bytes-per-block))
              (type-id (car (rassq type nl-llm-ggml--enum-names))))
         (unless (and type-id (= (% (car dimensions) block) 0)
                      (or (not replacement)
-                         (and (stringp payload) (= (length payload) byte-size))))
+                         (and (if stream (functionp stream) (stringp payload))
+                              (or stream (= (length payload) byte-size)))))
           (error "Invalid GGUF replacement for tensor %s" name))
         (push (list :source tensor :replacement replacement :type type
                     :type-id type-id :byte-size byte-size :output-offset offset)
@@ -4359,8 +4431,14 @@ Return the output's parsed GGUF directory after atomically installing it."
                      (tensor (plist-get record :source))
                      (byte-size (plist-get record :byte-size)))
                 (if replacement
-                    (nl-llm-quantize--gguf-write-bytes
-                     temporary (plist-get replacement :bytes) t)
+                    (if (plist-get replacement :stream)
+                        (let ((stream-size
+                               (funcall (plist-get replacement :stream) temporary)))
+                          (unless (= stream-size byte-size)
+                          (error "GGUF replacement stream returned wrong size for %s: %S, expected %d"
+                                 (plist-get tensor :name) stream-size byte-size)))
+                      (nl-llm-quantize--gguf-write-bytes
+                       temporary (plist-get replacement :bytes) t))
                   (let ((position 0))
                     (while (< position byte-size)
                       (let ((count (min 1048576 (- byte-size position))))
@@ -4650,7 +4728,15 @@ directory with :resolved-types attached."
                     (source-type (plist-get tensor :type))
                     (expected-imatrix-size
                      (* (car dimensions) (or (nth 2 dimensions) 1)
-                        (or (nth 3 dimensions) 1))))
+                        (or (nth 3 dimensions) 1)))
+                    (streamer
+                     (let ((stream-tensor tensor)
+                           (stream-target-type target-type)
+                           (stream-weights weights))
+                       (lambda (file)
+                         (nl-llm-quantize-convert-gguf-tensor-to-file
+                          directory stream-tensor stream-target-type file
+                          stream-weights)))))
                (when (and (> (plist-get (nl-llm-ggml-type source-type) :block) 1)
                           (not (plist-get options :allow-requantize)))
                  (error "Requantizing from type %s is disabled"
@@ -4663,10 +4749,14 @@ directory with :resolved-types attached."
                    (error "Importance matrix length mismatch for %s: %d versus %d"
                           name (length weights) expected-imatrix-size)))
                (push (cons name
-                           (list :type target-type
-                                 :bytes
-                                 (nl-llm-quantize-convert-gguf-tensor
-                                  directory tensor target-type weights)))
+                           (if (and (plist-member options :max-buffer-size)
+                                    (not (plist-get options :dry-run)))
+                               (list :type target-type
+                                     :stream streamer)
+                             (list :type target-type
+                                   :bytes
+                                   (nl-llm-quantize-convert-gguf-tensor
+                                    directory tensor target-type weights))))
                      replacements)))
     (setq directory
           (plist-put
@@ -4699,7 +4789,12 @@ directory with :resolved-types attached."
                                for replacement = (assoc (plist-get tensor :name)
                                                         replacements)
                                sum (if replacement
-                                       (length (plist-get (cdr replacement) :bytes))
+                                       (let* ((target
+                                               (nl-llm-ggml-type
+                                                (plist-get (cdr replacement) :type)))
+                                              (elements (plist-get tensor :elements)))
+                                         (* (/ elements (plist-get target :block))
+                                            (plist-get target :bytes)))
                                      (plist-get tensor :byte-size)))
                       :replacements replacements
                       :metadata-overrides metadata-overrides)

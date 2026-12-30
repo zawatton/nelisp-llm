@@ -373,12 +373,18 @@ int main() {
           filtered_output = directory / f"{replacement_runtime_label}.filtered.gguf"
           planned_output = directory / f"{replacement_runtime_label}.planned.gguf"
           cli_output = directory / f"{replacement_runtime_label}.cli.gguf"
+          streamed_cli_output = directory / f"{replacement_runtime_label}.streamed-cli.gguf"
           pruned_output = directory / f"{replacement_runtime_label}.pruned.gguf"
           requantized_input = directory / f"{replacement_runtime_label}.requantized-input.gguf"
           requantized_output = directory / f"{replacement_runtime_label}.requantized-output.gguf"
           replacement_script = directory / "replace-tensor.el"
           replacement_script.write_text(f''';;; -*- lexical-binding: t; -*-
 (require 'nl-llm-quantize-options)
+(defun quant-test-read-bytes (file)
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert-file-contents-literally file)
+    (buffer-string)))
 (let* ((directory (nl-llm-quantize-read-gguf-directory {json.dumps(str(model))}))
        (tensor (car (plist-get directory :tensors)))
        (bytes (nl-llm-quantize-convert-gguf-tensor directory tensor 'q4_0))
@@ -482,6 +488,14 @@ int main() {
            (cli-dry
             (nl-llm-quantize-dispatch-command
              (list "--dry-run" architecture-input "Q4_0")))
+           (streamed-cli
+            (nl-llm-quantize-dispatch-command
+             (list "--override-kv" "quant.test.cli=int:-42"
+                   "--override-kv" "quant.test.float=float:1.25"
+                   "--override-kv" "quant.test.bool=bool:true"
+                   "--override-kv" "quant.test.string=str:hello"
+                   "--max-buffer-size" "1" architecture-input
+                   {json.dumps(str(streamed_cli_output))} "Q4_0")))
            (prune-info
             (nl-llm-quantize-prune-gguf-directory architecture-directory '(1)))
            (pruned
@@ -535,6 +549,9 @@ int main() {
                    (> (plist-get cli-dry :payload-bytes) 0)
                    (plist-get cli-dry :resolved-types))
         (error "CLI dry-run did not calculate a payload plan"))
+      (unless (equal (quant-test-read-bytes {json.dumps(str(cli_output))})
+                     (quant-test-read-bytes {json.dumps(str(streamed_cli_output))}))
+        (error "max-buffer streamed quantization changed output bytes"))
       (unless (and blocked
                    (eq (plist-get (car (plist-get allowed :resolved-types)) :type)
                        'f16))
