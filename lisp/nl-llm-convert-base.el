@@ -632,6 +632,20 @@ while a bucket is incomplete, or the base modify_tensors pair
                           block-id projection)
                   (vconcat (nreverse stacked)))))))))
 
+(defun nl-llm-convert-beam-check-unprocessed-experts (state)
+  "Raise the b13726 Beam `prepare_tensors' error for nonempty STATE.
+STATE maps (BLOCK-ID . PROJECTION) keys to per-expert hash tables."
+  (when (> (hash-table-count state) 0)
+    (let (missing)
+      (maphash (lambda (key experts)
+                 (push (format "layer %s %s (%d experts)"
+                               (car key) (cdr key) (hash-table-count experts))
+                       missing))
+               state)
+      (setq missing (sort missing #'string<))
+      (error "Beam: unprocessed experts: [%s]"
+             (mapconcat #'nl-llm-convert--python-repr missing ", ")))))
+
 (defun nl-llm-convert--object-get (object key &optional default)
   "Read KEY from JSON OBJECT represented by a hash table or association list."
   (if (hash-table-p object)

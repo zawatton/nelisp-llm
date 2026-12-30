@@ -100,9 +100,9 @@ on 1,289 event streams. The cases include shuffled expert arrival, multiple
 projection buckets, incomplete streams, duplicate tensors, invalid projection
 names and IDs, and out-of-range IDs that make the reference's final stack
 raise a missing-key error. It returns the same `(name, tensor)` pair as the
-base method only when the expert bucket reaches `num_experts`; final
-model-level incomplete-bucket reporting in `prepare_tensors` is not covered
-by this slice.
+base method only when the expert bucket reaches `num_experts`. Beam's
+`prepare_tensors` leftover-bucket message now matches 1,540 extracted source
+states, including lexical sorting of layer/projection descriptions.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.
