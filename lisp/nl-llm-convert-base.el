@@ -523,6 +523,13 @@ inherited ModernBERT operations are provided by the parent converter."
               option-operations)))
     (append operations (nreverse option-operations))))
 
+(defun nl-llm-convert-modernbert-decision-filter-tensor-name (name)
+  "Apply b13726 ModernBertDecisionModel.filter_tensors to NAME."
+  (unless (or (string-prefix-p "act_head." name) (equal name "temperature"))
+    (when (string-prefix-p "encoder." name)
+      (setq name (substring name 8)))
+    (nl-llm-convert-modernbert-filter-tensor-name name)))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.

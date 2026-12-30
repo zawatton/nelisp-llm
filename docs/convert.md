@@ -266,3 +266,6 @@ unchanged delegation for other names.
 The ModernBERT decision-head metadata method matches 1,283 source executions,
 including optional length, temperature arrays, ordered option-specific keys,
 and the `:`/`-`/trailing `+` name normalization.
+The decision tensor filter matches 1,290 reference executions, including
+dropped action-head/temperature names, `encoder.` removal, and inherited
+BERT/TextModel filtering.
