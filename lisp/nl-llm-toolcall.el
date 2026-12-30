@@ -2323,10 +2323,55 @@ markers remain in content until their call can be parsed."
                                      collect (substring (symbol-name key) 1))))))
     (or (delete-dups names) '("ARG"))))
 
+(defun nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule (pattern name quote)
+  "Compile one anchored noncapturing alternation of simple PATTERN branches."
+  (let ((prefix "^(?:") (suffix ")$"))
+    (when (and (stringp pattern) (string-prefix-p prefix pattern)
+               (string-suffix-p suffix pattern))
+      (let* ((body (substring pattern (length prefix) (- (length pattern) (length suffix))))
+             (branches (split-string body "|" nil)))
+        (when (and (> (length branches) 1) (= (cl-count ?| body) (1- (length branches))))
+          (let (expressions valid)
+            (setq valid t)
+            (cl-loop for branch in branches for index from 0 while valid do
+                     (let* ((branch-name (format "%s-alt-%d" name index))
+                            (branch-rule
+                             (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                              (concat "^" branch "$") branch-name quote))
+                            (line (and branch-rule
+                                       (car (split-string branch-rule "\n" t))))
+                            (prefix-position
+                             (and line
+                                  (string-match
+                                   (regexp-quote
+                                    (concat " ::= " (funcall quote "\"") " ("))
+                                   line)))
+                            (suffix-position
+                             (and prefix-position
+                                  (string-match
+                                   (regexp-quote (concat ") " (funcall quote "\"")))
+                                   line (match-end 0)))))
+                       (if (or (null suffix-position)
+                               (and branch-rule
+                                    (> (length (split-string branch-rule "\n" t)) 1)))
+                           (setq valid nil)
+                         (push (substring line
+                                          (+ prefix-position
+                                             (length (concat " ::= "
+                                                             (funcall quote "\"") " (")))
+                                          suffix-position)
+                               expressions))))
+            (when valid
+              (concat name " ::= " (funcall quote "\"") " (("
+                      (mapconcat #'identity (nreverse expressions) " | ") ")) "
+                      (funcall quote "\"") "\n"))))))))
+
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
   "Compile anchored PATTERN made of literals, classes, dots, and repeats.
 Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
-  (when (and (stringp pattern) (> (length pattern) 2)
+  (save-match-data
+    (or (nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule pattern name quote)
+        (when (and (stringp pattern) (> (length pattern) 2)
              (eq (aref pattern 0) ?^)
              (eq (aref pattern (1- (length pattern))) ?$))
     (let ((cursor 1) (limit (1- (length pattern))) (index 0)
@@ -2409,7 +2454,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (concat name " ::= " (funcall quote "\"") " ("
                 (mapconcat #'identity (nreverse pieces) " ") ") "
                 (funcall quote "\"") "\n"
-                (apply #'concat (nreverse rules)))))))
+                (apply #'concat (nreverse rules)))))))))
 
 (defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
   "Build typed Harmony XML parameter rules for PARSER with QUOTE."

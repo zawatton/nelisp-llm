@@ -309,4 +309,16 @@ int main() {
             line.rfind("dot ::= ", 0) == 0)
             std::cout << "dot\t" << line << '\n';
     }
+    auto alternate_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-alternate",
+                        json{{"type", "string"}, {"pattern", "^(?:ab|cd)$"}});
+    });
+    const auto alternate_pattern_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        alternate_pattern_parser.build_grammar(builder);
+    });
+    std::istringstream alternate_pattern_lines(alternate_pattern_grammar);
+    for (std::string line; std::getline(alternate_pattern_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-alternate ::= ", 0) == 0)
+            std::cout << "alternate\t" << line << '\n';
+    }
 }
