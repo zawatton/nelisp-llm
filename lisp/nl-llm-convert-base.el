@@ -1314,6 +1314,16 @@ Return the rewritten name, or nil when the method drops the tensor."
        (let ((nextn (gethash "num_nextn_predict_layers" hparams 0)))
          (if (or (eq nextn :null) (not (nl-llm-convert--python-truthy-p nextn))) 0 nextn)))))
 
+(defun nl-llm-convert-bailingmoe3vl-index-hparams (hparams)
+  "Apply b13726 BailingMoeV3VLModel.index_tensors text config hoisting."
+  (let ((result (copy-hash-table hparams))
+        (text-config (gethash "text_config" hparams :missing)))
+    (unless (eq text-config :missing)
+      (unless (hash-table-p text-config)
+        (error "TypeError: 'text_config' must be a mapping"))
+      (maphash (lambda (key value) (puthash key value result)) text-config))
+    result))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

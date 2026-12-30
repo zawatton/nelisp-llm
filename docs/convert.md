@@ -361,4 +361,5 @@ epsilon match 67 source executions. Its vision tensor filter matches 71
 source cases for projector renaming, visual tensor prefixes, skipped language
 head tensors, and malformed projector names. BailingMoeV3's constructor block
 count matches 68 source cases across MTP enabled/disabled, omitted and zero
-next-token layers, and negative counts.
+next-token layers, and negative counts. Its VL config hoisting behavior
+matches 67 source cases where `text_config` values override top-level values.
