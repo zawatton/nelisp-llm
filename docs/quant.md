@@ -874,6 +874,32 @@ checkpoint workflow, which remain under Hooks wanted.
 
 ## Hooks wanted
 
+The remaining executable-parity cases are bounded by these specific source
+behaviors:
+
+- `--state-file`: b13726 `src/src/llama-quant.cpp` creates/validates a
+  model-ID-named `.bpw_state`, loads scored tensor choices, and saves them on
+  interruption (`checkpoint_file`, `load_state`, `save_state`, and
+  `throw_if_aborted`). The Lisp target planner has no interruption callback
+  or resume-state representation, so parsing the option does not claim
+  checkpoint parity.
+- `--keep-split`: b13726 preserves split indexes and writes one output per
+  input split. The Lisp GGUF directory reader and writer operate on one file
+  path, so current dispatch handles a single GGUF file and removes split
+  metadata from the output.
+- `--max-buffer-size`: b13726 `llama-quant.cpp` uses this value to choose row
+  slabs from source/destination bytes per row. The Lisp converter emits a
+  complete replacement byte string for each tensor before the GGUF writer
+  installs it; the parsed limit is not yet enforced as a streaming bound.
+- `nthread` and timing/build report: b13726 passes `nthread` into the native
+  quantizer and prints native build/version plus wall-clock timing. The Lisp
+  path has no native backend identity and does not run a parallel worker pool;
+  the command adapter parses the thread count but does not reproduce those
+  reports.
+- Target DKL probes are input-only in b13726. `llama-quant.cpp` consumes
+  `dkl_probes` while scoring and has no output metadata writes for probe rows;
+  the source check in `test/quantize-cli-reference.py` guards that finding.
+
 - The approved Lisp sources expose pure-Lisp readers for imatrix GGUF files
   and for a model's GGUF metadata/tensor directory. The latter returns tensor
   names, shapes, source types, relative payload offsets, and encoded byte
