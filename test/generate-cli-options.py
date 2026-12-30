@@ -2527,7 +2527,7 @@ def main():
         "     (t (nl-llm-args--validate-value row value",
         "                                      (plist-get row :environment)))))",
         ""]
-    ini_source = r'''(defun nl-llm-args-parse-ini (text &optional preset)
+    ini_source = r'''(defun nl-llm-args-parse-ini (text &optional preset program)
   "Parse preset TEXT, selecting PRESET or the reference default section.
 Global `*' options are applied first; unknown keys are ignored like config.ini."
   (let ((lines (split-string text "\r\n\\|\n\\|\r"))
@@ -2535,7 +2535,9 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         (key-index (make-hash-table :test 'equal))
         (section "default"))
     (dolist (row nl-llm-args-option-table)
-      (unless (plist-get row :local-parser)
+      (when (and (not (plist-get row :local-parser))
+                 (or (null program)
+                     (member program (plist-get row :programs))))
         (dolist (name (plist-get row :names))
           (puthash (replace-regexp-in-string "\\`-+" "" name) row key-index))
         (let ((environment (plist-get row :environment)))
@@ -2594,12 +2596,12 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
 '''.splitlines()
     ini_source.extend([
         "",
-        "(defun nl-llm-args-read-ini (path &optional preset)",
+        "(defun nl-llm-args-read-ini (path &optional preset program)",
         '  "Read preset PATH and parse its selected section named PRESET."',
         "  (with-temp-buffer",
         "    (insert-file-contents path)",
-        "    (nl-llm-args-parse-ini (buffer-string) preset)))"])
-    system_config_source = r'''(defun nl-llm-args--system-ini-defaults (&optional platform)
+        "    (nl-llm-args-parse-ini (buffer-string) preset program)))"])
+    system_config_source = r'''(defun nl-llm-args--system-ini-defaults (&optional platform program)
   "Read system and user config.ini files in reference precedence order.
 PLATFORM defaults to `system-type'; tests may supply a platform symbol."
   (let* ((windows (eq (or platform system-type) 'windows-nt))
@@ -2633,7 +2635,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
                         (and user (list (if (file-readable-p user) user legacy)))))
     (dolist (path paths result)
       (when (and path (file-readable-p path))
-        (let ((preset (nl-llm-args-read-ini path)) key value)
+        (let ((preset (nl-llm-args-read-ini path nil program)) key value)
           (while preset
             (setq key (pop preset) value (pop preset)
                   result (plist-put result key value))))))))
@@ -3117,7 +3119,8 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "        (side-effects nil)",
         "        (handler-value nil)",
         "        (result (nl-llm-args--environment-defaults",
-        "                 (nl-llm-args--system-ini-defaults) (or program \"llama-cli\"))))",
+        "                 (nl-llm-args--system-ini-defaults nil (or program \"llama-cli\"))",
+        "                 (or program \"llama-cli\"))))",
         "    (when (equal program \"llama-gguf-split\")",
         "      (let ((parsed (nl-llm-args--parse-gguf-split arguments)))",
         "        (when (and (plist-get parsed :input)",

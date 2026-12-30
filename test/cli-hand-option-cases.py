@@ -108,6 +108,10 @@ CASES = [
     ("llama-server", ["--connect-code", "0123456789abcdef0123456789abcdef01234567"], "40-character connect code"),
     ("llama-server", ["--connect-code", "short"], "invalid connect code length"),
 ]
+INI_CASES = [
+    ("llama-cli", "[default]\nparallel = 0\n", "config.ini parallel zero for CLI"),
+    ("llama-server", "[default]\nparallel = 0\n", "config.ini parallel zero for server"),
+]
 
 
 def main():
@@ -126,19 +130,52 @@ def main():
                              check=False)
         expected.append(ref.returncode == 0)
 
+    ini_expected = []
+    for program, contents, _label in INI_CASES:
+        with tempfile.TemporaryDirectory(prefix="nl-llm-cli-ini-ref-") as config_home:
+            config = Path(config_home) / "llama/config.ini"
+            config.parent.mkdir(parents=True)
+            config.write_text(contents, encoding="utf-8")
+            env = {key: value for key, value in os.environ.items()
+                   if not key.startswith("LLAMA_ARG_")}
+            env["XDG_CONFIG_HOME"] = config_home
+            ref = subprocess.run(
+                [str(REFERENCE.with_name(program)), "--help"], env=env,
+                cwd=reference_cwd, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, check=False)
+            ini_expected.append(ref.returncode == 0)
+
     entries = " ".join(
         "(" + json.dumps(program) + " (" + " ".join(json.dumps(item) for item in argv)
         + ") " + ("t" if accepted else "nil") + ")"
         for (program, argv, _label), accepted in zip(CASES, expected))
+    ini_entries = " ".join(
+        "(" + json.dumps(program) + " " + json.dumps(contents)
+        + " " + ("t" if accepted else "nil") + ")"
+        for (program, contents, _label), accepted in zip(INI_CASES, ini_expected))
     expression = (
-        "(let ((cases '(" + entries + ")) (fails 0)) (dolist (case cases) "
+        "(let ((cases '(" + entries + ")) (ini-cases '(" + ini_entries
+        + ")) (fails 0)) (dolist (case cases) "
         "(let ((arguments (nth 1 case))) "
         "(unless (cl-some (lambda (arg) (member arg '(\"-h\" \"--help\" \"--usage\"))) arguments) "
         "(setq arguments (append arguments '(\"--help\")))) "
         "(let ((got (condition-case nil (progn (nl-llm-args-parse arguments (nth 0 case)) t) (error nil)))) "
         "(unless (eq got (nth 2 case)) (setq fails (1+ fails)) "
         "(princ (format \"hand_mismatch %S expected=%S got=%S\\n\" case (nth 2 case) got)))))) "
-        "(princ (format \"hand_cases=%d failures=%d\\n\" (length cases) fails)) "
+        "(dolist (case ini-cases) (let* ((base (make-temp-file \"nl-llm-ini-\" t)) "
+        "(config-home (expand-file-name \"config\" base)) "
+        "(config (expand-file-name \"llama/config.ini\" config-home))) "
+        "(unwind-protect (progn (make-directory (file-name-directory config) t) "
+        "(with-temp-file config (insert (nth 1 case))) "
+        "(let ((process-environment (copy-sequence process-environment))) "
+        "(setenv \"HOME\" base) (setenv \"XDG_CONFIG_HOME\" config-home) "
+        "(setenv \"LLAMA_ARG_N_PARALLEL\" nil) "
+        "(let ((got (condition-case nil (progn "
+        "(nl-llm-args-parse '(\"--help\") (car case)) t) (error nil)))) "
+        "(unless (eq got (nth 2 case)) (setq fails (1+ fails)) "
+        "(princ (format \"hand_ini_mismatch %S expected=%S got=%S\\n\" case (nth 2 case) got)))))) "
+        "(delete-directory base t)))) "
+        "(princ (format \"hand_cases=%d ini_cases=%d failures=%d\\n\" (length cases) (length ini-cases) fails)) "
         "(when (> fails 0) (kill-emacs 1)))"
     )
     shutil.rmtree(reference_cwd)
@@ -160,6 +197,10 @@ def main():
         outcome = "accept" if accepted else "reject"
         display_argv = [item.replace(str(ROOT) + "/", "") for item in argv]
         rows.append(f"| {index} | `{program}` | `{json.dumps(display_argv, ensure_ascii=False)}` | {outcome} | {outcome} | {label} |")
+    for index, ((program, _contents, label), accepted) in enumerate(
+            zip(INI_CASES, ini_expected), len(CASES) + 1):
+        outcome = "accept" if accepted else "reject"
+        rows.append(f"| {index} | `{program}` | `[default] parallel=0` | {outcome} | {outcome} | {label} |")
     doc = ROOT / "docs/cli.md"
     text = doc.read_text(encoding="utf-8")
     marker = "## Hand reference option cases\n"
@@ -167,7 +208,7 @@ def main():
     text = text.split(marker, 1)[0].rstrip() + "\n\n" + section if marker in text else text.rstrip() + "\n\n" + section
     doc.write_text(text, encoding="utf-8")
     print(result.stdout, end="")
-    print(f"hand_case_table={len(CASES)} reference comparisons=matched")
+    print(f"hand_case_table={len(CASES) + len(INI_CASES)} reference comparisons=matched")
 
 
 if __name__ == "__main__":

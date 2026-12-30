@@ -40,6 +40,7 @@ test-cli:
 	python3 test/random-cli-option-mapping.py
 	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(EMACS) --program llama-cli --cases 1000 --seed $$seed || exit; done
 	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(EMACS) --program llama-server --cases 1000 --seed $$seed || exit; done
+	for program in llama-completion llama-perplexity llama-imatrix; do python3 test/random-cli-env.py --runner $(EMACS) --program $$program --cases 1000 --seed 552743 || exit; done
 	python3 test/random-cli-params.py --runner $(EMACS) --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-perplexity --cases 1000
@@ -89,6 +90,7 @@ test-cli-nelisp:
 	python3 test/random-cli-option-mapping.py
 	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(NELISP) --program llama-cli --cases 1000 --seed $$seed || exit; done
 	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(NELISP) --program llama-server --cases 1000 --seed $$seed || exit; done
+	for program in llama-completion llama-perplexity llama-imatrix; do python3 test/random-cli-env.py --runner $(NELISP) --program $$program --cases 1000 --seed 552743 || exit; done
 	python3 test/random-cli-params.py --runner $(NELISP) --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-perplexity --cases 1000

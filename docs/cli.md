@@ -62,15 +62,20 @@ reference can start a real model download from that environment variable. The
 same ten-seed environment matrix runs `llama-server`'s 168 generated rows;
 Emacs and NeLisp each matched all 10,000 server environment cases with zero
 acceptance differences. This also keeps the `--parallel 0` rejection scoped
-to the server environment pass.
+to the server environment pass. One 1,000-case seed also matched each of the
+`llama-completion`, `llama-perplexity`, and `llama-imatrix` environment rows on
+both runtimes. The INI parser applies the same executable context when it
+chooses duplicate option rows; reference-backed hand cases verify that
+`parallel = 0` is accepted by the CLI and rejected by the server.
 
 `test/random-cli-options.py --diagnostics` compares the first parser error
 line. The ten-seed Emacs matrix and seed `1` on both runtimes had zero
 differences across all eight tools. `test/cli-hand-option-cases.py` also
-compares 92 hand-selected option, header, and test cases against the reference;
-all 92 matched on both runtimes, including server address lists, socket suffix,
-parallelism, agent callbacks, tool lists, slot directories, pooling, and
-connect-code length. The common JSON parser formatter handles
+compares 95 hand-selected option, header, and test cases against the reference;
+all 95 matched on both runtimes, including server address lists, socket suffix,
+parallelism, agent callbacks, tool lists, slot directories, pooling,
+connect-code length, and program-specific `parallel = 0` INI behavior. The
+common JSON parser formatter handles
 empty input and trailing-number offsets, and the `stod` diagnostics distinguish
 conversion failures from handler checks for synthetic rates and lengths.
 
@@ -359,8 +364,9 @@ MCP-proxy callback, and the server-specific final-check bypass. Ten seeds of
 1,000 varied server argv cases matched acceptance and the first diagnostic on
 each runtime (20,000 cases per runtime); ten seeds of 1,000 parameter cases
 also matched the b13726 parser fields on each runtime (20,000 cases per
-runtime). The 92-row hand-case table includes 16 additional server option
-checks and matches the reference on both runtimes.
+runtime). The 95-row hand-case table includes 16 additional server option
+checks, a CLI versus server `--parallel 0` comparison, and two
+program-specific INI checks; it matches the reference on both runtimes.
 
 `--chat-template` is validated after parsing, as it is in
 `common_params_parse_ex`. The generator captures the built-in template names
@@ -427,7 +433,7 @@ the `atoi` tensor-count behavior, M/G units, invalid suffixes, missing values,
 unknown options, and positional tails. Emacs and NeLisp each matched all
 10,000 cases. The parser loop follows the source's `--` prefix rule: a
 single-dash token is positional, and options after the first positional are
-not parsed. The 92-row hand-case table below compares acceptance against each
+not parsed. The 95-row hand-case table below compares acceptance against each
 reference executable.
 
 The reference's local split parser has undefined C++ behavior when
@@ -513,7 +519,7 @@ Tests check those log records and use fake media encoder hooks, so actual model
 and image/audio/video encoders remain backend responsibilities.
 The complete `make test-cli-nelisp` and `make test-cli` targets passed before
 the server option inventory was added; those runs included the 76 then-current
-hand cases. The updated 92-case hand suite and CLI argument suite have since
+hand cases. The updated 95-case hand suite and CLI argument suite have since
 passed independently on Emacs and NeLisp.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
@@ -1045,3 +1051,5 @@ truncation, odd code payloads, empty rows, and mismatched vocabulary sizes.
 | 91 | `llama-server` | `["--slot-save-path", "missing-directory"]` | reject | reject | missing server slot directory |
 | 92 | `llama-server` | `["--connect-code", "0123456789abcdef0123456789abcdef01234567"]` | accept | accept | 40-character connect code |
 | 93 | `llama-server` | `["--connect-code", "short"]` | reject | reject | invalid connect code length |
+| 94 | `llama-cli` | `[default] parallel=0` | accept | accept | config.ini parallel zero for CLI |
+| 95 | `llama-server` | `[default] parallel=0` | reject | reject | config.ini parallel zero for server |
