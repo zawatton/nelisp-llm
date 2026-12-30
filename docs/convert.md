@@ -745,3 +745,8 @@ The Gemma2 writer reuses the verified Gemma metadata sequence and adds its
 required attention and final logit soft caps plus sliding window in source
 order. Its source-AST oracle checks missing keys and 1,280 seeded configurations;
 all 1,293 cases pass on Emacs and NeLisp.
+
+The MiniCPM3 writer now ports its file-type-first metadata order, optional
+query-LoRA rank, required KV-LoRA rank, and combined QK head width. Its source
+oracle checks missing keys and absent, null, and zero query ranks with 1,280
+seeded configurations; all 1,295 cases pass on Emacs and NeLisp.
