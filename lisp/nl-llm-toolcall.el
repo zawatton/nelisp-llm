@@ -1266,17 +1266,20 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                  (end-token (string-match
                              "<|\\(?:call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
                              text value-start))
-                 (value-end (or (and close (< close bound) close)
-                                (and open (< open bound) open)
-                                (and end-token (< end-token bound) end-token)
-                                bound))
+                 (value-end
+                  (let ((ends (delq nil
+                                    (list (and close (< close bound) close)
+                                          (and open (< open bound) open)
+                                          (and end-token (< end-token bound) end-token)))))
+                    (if ends (apply #'min ends) bound)))
+                 (closed (and close (< close bound) (= close value-end)))
                  (raw (substring text value-start value-end))
                  (clean (string-trim-right raw))
                  (value (condition-case nil (nl-llm-toolcall--json-read clean)
                           (error clean))))
-            (if (or close (not partial))
+            (if (or closed (not partial))
                 (setq calls-args (plist-put calls-args (intern (concat ":" param-name)) value)
-                      at (if close (+ close (length "\n</rfl:parameter>")) value-end))
+                      at (if closed (+ close (length "\n</rfl:parameter>")) value-end))
               (setq complete nil))))
         (when (and (or eog next (not partial))
                    (or calls-args (not partial)))

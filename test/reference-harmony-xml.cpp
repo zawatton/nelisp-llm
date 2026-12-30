@@ -119,7 +119,8 @@ int main(int argc, char ** argv) {
                 const int parameter_count = (int) (rng() % 4);
                 for (int parameter = 0; parameter < parameter_count; ++parameter) {
                     output += "<rfl:parameter name=\"p" + std::to_string(parameter) + "\">\n";
-                    output += random_value(rng, 2).dump() + "\n</rfl:parameter>";
+                    output += random_value(rng, 2).dump() + "\n";
+                    if (rng() % 5 != 0) output += "</rfl:parameter>";
                 }
                 if (call_index + 1 < call_count) output += "<|call|>";
             }
