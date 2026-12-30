@@ -628,6 +628,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-options-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-budget-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-relaxation-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-auction-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-probe-planning-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-fallback-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-pins-reference.py
@@ -700,6 +701,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-options-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-budget-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-relaxation-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-auction-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-probe-planning-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-fallback-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-pins-reference.py
