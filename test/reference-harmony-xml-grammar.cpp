@@ -52,4 +52,17 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-6 ::= ", 0) == 0 &&
             emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto union_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-7",
+                        json{{"anyOf", json::array({json{{"type", "string"}},
+                                                    json{{"type", "integer"}}})}});
+    });
+    const auto union_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        union_parser.build_grammar(builder);
+    });
+    std::istringstream union_lines(union_grammar);
+    for (std::string line; std::getline(union_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-7 ::= ", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
 }

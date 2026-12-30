@@ -2340,19 +2340,25 @@ markers remain in content until their call can be parsed."
                                                    child)))))
          (rules nil)
          (names nil)
+         (types nil)
          (index 0))
     (dolist (parameter parameters)
       (let* ((name (car parameter)) (schema (cdr parameter))
              (type (plist-get schema :type))
              (enum (plist-get schema :enum))
+             (union (or (plist-get schema :anyOf) (plist-get schema :oneOf)))
              (value (if enum (format "harmony-xml-parameter-value-%d" index)
+                      (if union (format "harmony-xml-parameter-value-%d" index)
                         (cond ((equal type "integer") "integer")
                               ((equal type "number") "number")
                               ((equal type "boolean") "boolean")
                               ((equal type "null") "null")
                               ((equal type "string") "string")
                               ((member type '("object" "array")) "json-value")
-                              (t "( json-value | [^<]+ )")))))
+                              (t "( json-value | [^<]+ )"))))))
+        (when type (push type types))
+        (dolist (branch union)
+          (when (plist-get branch :type) (push (plist-get branch :type) types)))
         (push (format "harmony-xml-parameter-%d" index) names)
         (when enum
           (push (format "%s ::= (%s)\n" value
@@ -2360,6 +2366,18 @@ markers remain in content until their call can be parsed."
                                      (funcall quote
                                               (nl-llm-toolcall--json-serialize-value item)))
                                    enum " | ")) rules))
+        (when union
+          (push (format "%s ::= %s\n" value
+                        (mapconcat (lambda (branch)
+                                     (let ((branch-type (plist-get branch :type)))
+                                       (cond ((equal branch-type "integer") "integer")
+                                             ((equal branch-type "number") "number")
+                                             ((equal branch-type "boolean") "boolean")
+                                             ((equal branch-type "null") "null")
+                                             ((equal branch-type "string") "string")
+                                             ((member branch-type '("object" "array")) "json-value")
+                                             (t "json-value"))))
+                                   union " | ")) rules))
         (push (format "harmony-xml-parameter-%d ::= %s %s %s %s ( %s | %s )\n"
                       index (funcall quote "<rfl:parameter name=\"")
                       (funcall quote name) (funcall quote ">\n")
@@ -2368,27 +2386,21 @@ markers remain in content until their call can be parsed."
     (when parameters
       (concat "harmony-xml-parameter ::= " (mapconcat #'identity (nreverse names) " | ") "\n"
               (apply #'concat (nreverse rules))
-              (if (cl-some (lambda (parameter)
-                             (equal "boolean" (plist-get (cdr parameter) :type))) parameters)
+              (if (member "boolean" types)
                   "boolean ::= (\"true\" | \"false\")\n" "")
-              (if (cl-some (lambda (parameter)
-                             (equal "null" (plist-get (cdr parameter) :type))) parameters)
+              (if (member "null" types)
                   "null ::= \"null\"\n" "")
-              (if (cl-some (lambda (parameter)
-                             (equal "integer" (plist-get (cdr parameter) :type))) parameters)
+              (if (member "integer" types)
                   "integer ::= (\"-\"? integral-part)\nintegral-part ::= [0] | [1-9] [0-9]{0,15}\n"
                 "")
-              (if (cl-some (lambda (parameter)
-                             (equal "number" (plist-get (cdr parameter) :type))) parameters)
+              (if (member "number" types)
                   (concat
-                   (unless (cl-some (lambda (parameter)
-                                      (equal "integer" (plist-get (cdr parameter) :type))) parameters)
+                   (unless (member "integer" types)
                      "integral-part ::= [0] | [1-9] [0-9]{0,15}\n")
                    "decimal-part ::= [0-9]{1,16}\n"
                    "number ::= (\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?\n")
                 "")
-              (if (cl-some (lambda (parameter)
-                             (equal "string" (plist-get (cdr parameter) :type))) parameters)
+              (if (member "string" types)
                   (concat
                    "char ::= [^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})\n"
                    "string ::= \"\\\"\" char* \"\\\"\"\n")

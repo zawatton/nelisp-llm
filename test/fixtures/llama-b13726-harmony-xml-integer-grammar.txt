@@ -8,3 +8,4 @@ char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
 string ::= "\"" char* "\""
 harmony-xml-parameter-value-5 ::= ("\"red\"" | "\"blue\"")
 harmony-xml-parameter-value-6 ::= ("1" | "false" | "null" | "{\"x\":1}" | "[2]")
+harmony-xml-parameter-value-7 ::= string | integer
