@@ -1423,6 +1423,14 @@ Return nil while an expert set is incomplete."
                 (push (cons merged-name merged) outputs))))
           (nreverse outputs))))))
 
+(defun nl-llm-convert-bailingmoe3-prepare-tensors (expert-names)
+  "Apply b13726 BailingMoeV3Model.prepare_tensors to EXPERT-NAMES.
+Signal the source's unprocessed expert error when EXPERT-NAMES is nonempty."
+  (let ((names (apply #'append expert-names)))
+    (when names
+      (error "ValueError: Unprocessed experts: [%s]"
+             (mapconcat #'nl-llm-convert--python-repr names ", ")))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

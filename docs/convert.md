@@ -384,3 +384,7 @@ It caches the three projection tensors per expert until the configured expert
 count is reached, then stacks down, gate, and up in the order used by b13726.
 Its generator shuffles projection arrival order across 64 expert counts and
 tensor shapes and compares the outputs on both runtimes.
+`BailingMoeV3Model.prepare_tensors` now checks the expert cache and reports
+unprocessed expert names with the reference error text. Its generator covers
+empty caches and 64 seeded partial caches with multiple layers and names on
+Emacs and NeLisp.
