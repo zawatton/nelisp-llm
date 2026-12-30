@@ -1,0 +1,1 @@
+{% set box = namespace() %}{% macro save() %}{% set box.cb = caller %}{{ caller() }}{% endmacro %}{% call() save() %}Hello{% endcall %}{{ box["cb"]() }}
