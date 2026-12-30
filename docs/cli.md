@@ -160,10 +160,9 @@ paths, including nested
 source-derived handler fields and each tool's own help inventory. The all-tool
 sweep checks parser acceptance and diagnostics. Random resulting-parameter
 parity now uses the `common_params` oracle for `llama-cli`, `llama-completion`,
-`llama-perplexity`, and `llama-imatrix`; dedicated parameter oracles are still
-needed for the `llama-bench`, `llama-gguf-split`, and `llama-batched-bench`
-parsers. Full metadata and parser behavior for other program-specific options
-remain open.
+`llama-perplexity`, and `llama-imatrix`. Dedicated reference-result oracles
+remain for `llama-gguf-split` and `llama-batched-bench`. Full metadata and
+parser behavior for other program-specific options remain open.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
 vectors for cache types, split mode, load mode, and lazy mode, and repeated
@@ -182,8 +181,9 @@ reference on Emacs and NeLisp (20,000 cases, zero differences). An additional
 both runtimes. The comparison also covers empty parsed ranges falling back to
 reference defaults. HF-repo values are not passed to the parameter oracle
 because `parse_cmd_params` invokes the model handler and starts a remote
-Hugging Face download; this remains a named, network-dependent case. Other
-bench-local parameters still need parameter-result oracles.
+Hugging Face download; this remains a named, network-dependent case. The
+remaining deterministic parser-result work is now limited to the split and
+batched-bench frontends.
 
 Windows startup config discovery and
 legacy user-config migration now follow `common_params_apply_system_config`:
