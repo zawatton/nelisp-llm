@@ -351,4 +351,6 @@ BailingMoeV3's full-attention block decision matches 289 b13726 executions
 over grouped layer boundaries, the final partial group, MTP layers, and
 negative block IDs. Its GGUF metadata method matches 70 source executions
 over KDA validation, head-count patterns, optional LoRA ranks, expert clamp
-list padding, and MTP export settings.
+list padding, and MTP export settings. Its tensor filter matches 68 source
+executions for MTP boundaries, `no_mtp` and `mtp_only` behavior, shared tensor
+exceptions, and expert-bias suffix rewriting.

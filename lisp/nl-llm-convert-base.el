@@ -1246,6 +1246,23 @@ Return subclass GGUF calls and mutate the model's `num_key_value_heads' to 1."
         (setq operations (append operations (list (list 'add_nextn_predict_layers nextn))))))
     operations))
 
+(defun nl-llm-convert-bailingmoe3-filter-name (name main-layers no-mtp mtp-only)
+  "Apply b13726 BailingMoeV3Model.filter_tensors local rules to NAME.
+Return the rewritten name, or nil when the method drops the tensor."
+  (when (string-suffix-p ".expert_bias" name)
+    (setq name (concat name ".bias")))
+  (if (null main-layers)
+      name
+    (let* ((layer (when (string-match "\\`model\\.layers\\.\\([0-9]+\\)\\." name)
+                    (string-to-number (match-string 1 name))))
+           (is-mtp (and layer (>= layer main-layers))))
+      (cond ((and is-mtp (nl-llm-convert--python-truthy-p no-mtp)) nil)
+            ((and (nl-llm-convert--python-truthy-p mtp-only)
+                  (not is-mtp)
+                  (not (member name '("model.word_embeddings.weight"
+                                      "model.norm.weight" "lm_head.weight")))) nil)
+            (t name)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
