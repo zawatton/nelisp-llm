@@ -1825,6 +1825,14 @@ Use `:none' for Python `None'; an empty list represents an empty result."
   (or (eq transformed :none)
       (/= (length transformed) (length new-names))))
 
+(defun nl-llm-convert-fp8-scale-output-name (new-name scale-suffix)
+  "Apply b13726's output-scale `str.replace' to NEW-NAME.
+
+SCALE-SUFFIX is `.scale' or `.input_scale'.  Every `.weight' occurrence is
+replaced, matching Python string replacement semantics."
+  (replace-regexp-in-string (regexp-quote ".weight") scale-suffix
+                            new-name t t))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
