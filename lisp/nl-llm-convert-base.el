@@ -4068,6 +4068,175 @@ matching the cached set behavior of b13726 `hadamard_folded_names'."
             (cl-pushnew (gethash "name" record) names :test #'equal))))
       (sort names #'string<))))
 
+(defun nl-llm-convert--hadamard-repr (value)
+  "Format a manifest VALUE as Python repr for Hadamard validation errors."
+  (cond ((stringp value) (nl-llm-convert--python-repr value))
+        ((eq value t) "True")
+        ((eq value :false) "False")
+        ((or (null value) (eq value :null)) "None")
+        ((numberp value) (format "%s" value))
+        (t (nl-llm-convert--python-repr (nl-llm-convert--python-str value)))))
+
+(defun nl-llm-convert-hadamard-metadata-operations
+    (manifest architecture tensor-map qkv-layers hparams model-tensor-names
+               &optional gdn-v-grouped manifest-path)
+  "Plan b13726 `ModelBase.add_hadamard_metadata' writer operations.
+
+MANIFEST is a parsed manifest hash table, or nil if the file is absent.
+ARCHITECTURE and TENSOR-MAP select the GGUF mapping. QKV-LAYERS is the list
+of layers whose Q/K/V weights are fused. HPARAMS and MODEL-TENSOR-NAMES are
+the source hparams and indexed HF names used for tied-output validation.
+Return ordered writer operations, or nil when there is no manifest."
+  (when manifest
+    (let* ((schema (gethash "schema_version" manifest))
+           (transform (gethash "transform" manifest))
+           (block-size (and (hash-table-p transform)
+                            (gethash "block_size" transform)))
+           (block-size-integer (cond ((eq block-size t) 1)
+                                     ((eq block-size :false) 0)
+                                     (t block-size)))
+           (sign-mode (and (hash-table-p transform)
+                           (gethash "sign_mode" transform)))
+           (sign-widths nil) (sign-values nil)
+           (records (gethash "tensors" manifest))
+           (weight-names nil) (inverse-names nil)
+           (operations nil))
+      (unless (or (memq schema '(1 2 3))
+                  ;; Python bool is an int; preserve its equality semantics.
+                  (eq schema t))
+        (error "ValueError: Unsupported Hadamard manifest: %s"
+               (or manifest-path "hadamard_packing.json")))
+      (when (eq schema t) (setq schema 1))
+      (unless (equal (gethash "kind" manifest) "hadamard-weight-fold")
+        (error "ValueError: Unsupported Hadamard manifest: %s"
+               (or manifest-path "hadamard_packing.json")))
+      (unless (equal (gethash "status" manifest) "requires-matching-runtime")
+        (error "ValueError: Unexpected Hadamard manifest status: %s"
+               (nl-llm-convert--hadamard-repr (gethash "status" manifest))))
+      (unless (hash-table-p transform)
+        (error "ValueError: Hadamard manifest is missing transform metadata"))
+      (unless (and (integerp block-size-integer) (> block-size-integer 0)
+                   (= (logand block-size-integer (1- block-size-integer)) 0))
+        (error "ValueError: Invalid Hadamard block size: %s"
+               (nl-llm-convert--hadamard-repr block-size)))
+      (unless (equal (gethash "name" transform)
+                     "normalized-signed-sylvester-walsh-hadamard")
+        (error "ValueError: Unsupported Hadamard transform: %s"
+               (nl-llm-convert--hadamard-repr (gethash "name" transform))))
+      (unless (member sign-mode '("identity" "explicit"))
+        (error "ValueError: Unsupported Hadamard sign mode: %s"
+               (nl-llm-convert--hadamard-repr sign-mode)))
+      (when (equal sign-mode "explicit")
+        (let ((signs (gethash "signs" manifest)))
+          (unless (and (hash-table-p signs) (> (hash-table-count signs) 0))
+            (error "ValueError: explicit sign mode requires a signs table"))
+          (let (entries)
+            (maphash (lambda (key value)
+                       (push (cons (string-to-number key) (cons key value)) entries))
+                     signs)
+            (dolist (entry (sort entries (lambda (a b) (< (car a) (car b)))))
+              (let* ((width (car entry)) (vec (cddr entry)))
+                (unless (and (> width 0) (= (% width block-size-integer) 0))
+                  (error "ValueError: sign width %d must be positive and a multiple of block size %d"
+                         width block-size))
+                (unless (and (listp vec) (= (length vec) width)
+                             (cl-every (lambda (v) (member v '(-1 1 t))) vec))
+                  (error "ValueError: invalid sign vector for width %d" width))
+                (push width sign-widths)
+                (dolist (v vec) (push (if (eq v t) 1 v) sign-values)))))))
+      (setq sign-widths (nreverse sign-widths)
+            sign-values (nreverse sign-values))
+      (unless (and (listp records) records)
+        (error "ValueError: Hadamard manifest has no folded tensors"))
+      (unless (member architecture '("LLAMA" "QWEN3" "QWEN3MOE"
+                                     "QWEN35" "QWEN35MOE" "QWEN3NEXT" "LFM3"))
+        (error "ValueError: Hadamard folding is not verified for arch %s; the runtime would load the GGUF without applying the activation transform"
+               architecture))
+      (dolist (record records)
+        (unless (and (hash-table-p record) (stringp (gethash "name" record)))
+          (error "ValueError: Hadamard manifest has an invalid tensor record"))
+        (let* ((source (gethash "name" record))
+               (axis (gethash "axis" record))
+               (role (gethash "role" record "fold-before-matmul"))
+               (filtered (replace-regexp-in-string
+                          "language_model." "" source t t))
+               (filtered (replace-regexp-in-string
+                          "e_score_correction_bias" "e_score_correction.bias"
+                          filtered t t))
+               (mapped (nl-llm-convert-map-tensor-name tensor-map filtered)))
+          (unless (eql axis -1)
+            (error "ValueError: Unsupported Hadamard tensor axis for %s"
+                   (nl-llm-convert--python-repr source)))
+          (unless (member role '("fold-before-matmul" "inverse-after-lookup"))
+            (error "ValueError: Unsupported Hadamard tensor role for %s: %s"
+                   (nl-llm-convert--python-repr source)
+                   (nl-llm-convert--hadamard-repr role)))
+          (if (equal role "inverse-after-lookup")
+              (if (equal mapped "token_embd.weight")
+                  (push mapped inverse-names)
+                (error "ValueError: Hadamard tensor %s maps to %s, which is not a verified inverse-after-lookup table"
+                       (nl-llm-convert--python-repr source)
+                       (nl-llm-convert--python-repr mapped)))
+            (unless (string-match-p
+                     "\\`\\(?:output\\.weight\\|blk\\.[0-9]+\\.\\(?:attn_q\\|attn_k\\|attn_v\\|attn_qkv\\|attn_gate\\|attn_output\\|ffn_gate\\|ffn_up\\|ffn_down\\|ffn_gate_exps\\|ffn_up_exps\\|ffn_down_exps\\|ffn_gate_up_exps\\|ffn_gate_shexp\\|ffn_up_shexp\\|ffn_down_shexp\\|ssm_out\\|shortconv\\.in_proj\\|shortconv\\.out_proj\\)\\.weight\\)\\'"
+                     mapped)
+              (error "ValueError: Hadamard tensor %s maps to %s, which is not on a verified Hadamard-aware matmul path"
+                     (nl-llm-convert--python-repr source)
+                     (nl-llm-convert--python-repr mapped)))
+            (push mapped weight-names))))
+      (setq weight-names (nreverse weight-names)
+            inverse-names (nreverse inverse-names))
+      (dolist (bid (sort (copy-sequence qkv-layers) #'<))
+        (let* ((qkv (mapcar (lambda (key)
+                              (nl-llm-convert-format-model-tensor-name
+                               architecture key bid))
+                            '("ATTN_Q" "ATTN_K" "ATTN_V")))
+               (count (cl-count-if (lambda (name) (member name weight-names)) qkv)))
+          (unless (or (= count 0) (= count 3))
+            (error "ValueError: --fuse-qkv needs all of Q, K and V folded in layer %d, or none of them"
+                   bid))
+          (when (= count 3)
+            (setq weight-names
+                  (append (cl-remove-if (lambda (name) (member name qkv)) weight-names)
+                          (list (nl-llm-convert-format-model-tensor-name
+                                 architecture "ATTN_QKV" bid)))))))
+      (let ((tied-output (gethash "tied_output" manifest :absent)))
+        (unless (or (eq tied-output :absent) (eq tied-output t) (eq tied-output :false))
+          (error "ValueError: Hadamard schema 3 requires tied_output=true; older schemas forbid it"))
+        (setq tied-output (eq tied-output t))
+        (unless (eq (= schema 3) tied-output)
+          (error "ValueError: Hadamard schema 3 requires tied_output=true; older schemas forbid it"))
+        (when tied-output
+          (unless (equal inverse-names '("token_embd.weight"))
+            (error "ValueError: Tied Hadamard output requires one latent token embedding"))
+          (unless (nl-llm-convert--python-truthy-p (gethash "tie_word_embeddings" hparams))
+            (error "ValueError: Tied Hadamard output requires tie_word_embeddings=true"))
+          (when (or (member "output.weight" weight-names)
+                    (cl-some (lambda (name)
+                               (equal (nl-llm-convert-tensor-name
+                                       tensor-map name '(".weight" ".bias"))
+                                      "output.weight"))
+                             model-tensor-names))
+            (error "ValueError: Tied Hadamard output must not carry a separate output head"))
+          (push '(add_prism_hadamard_tied_output t) operations))
+        (when (and (not tied-output) (member "token_embd.weight" inverse-names)
+                   (nl-llm-convert--python-truthy-p (gethash "tie_word_embeddings" hparams)))
+          (error "ValueError: A tied latent embedding requires Hadamard schema 3 and tied_output=true"))
+        (push (list 'add_prism_hadamard_version (if tied-output 2 1)) operations)
+        (push (list 'add_prism_hadamard_block_size block-size) operations)
+        (push '(add_prism_hadamard_transform "normalized-sylvester-walsh-hadamard") operations)
+        (push '(add_prism_hadamard_axis "input-last-dimension") operations)
+        (push (list 'add_prism_hadamard_sign_mode sign-mode) operations)
+        (push (list 'add_prism_hadamard_weight_names weight-names) operations)
+        (when (equal sign-mode "explicit")
+          (push (list 'add_prism_hadamard_sign_widths sign-widths) operations)
+          (push (list 'add_prism_hadamard_sign_values sign-values) operations))
+        (when inverse-names
+          (push (list 'add_prism_hadamard_inverse_weight_names inverse-names) operations))
+        (when gdn-v-grouped
+          (push '(add_prism_hadamard_gdn_v_grouped t) operations))
+        (nreverse operations)))))
+
 (defun nl-llm-convert--json-object-file (file)
   "Read JSON FILE to a hash table with arrays as lists."
   (with-temp-buffer

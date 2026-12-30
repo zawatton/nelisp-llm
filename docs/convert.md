@@ -613,3 +613,11 @@ The FP8 preservation target-type allowlist now follows the b13726
 `scale_types` set. Its source-extracted data oracle covers all 22 permitted
 GGUF model tensor types, empty and unmapped lists, unknown types, and 512
 seeded mixed sets; all 539 cases pass on Emacs and NeLisp.
+
+The shared ModelBase Hadamard path now reads the folded-name cache and plans
+the validated metadata contract from `hadamard_packing.json`, including schema
+versions, block sizes, explicit signs, supported tensor roles and architectures,
+QKV fusion completeness, tied output embeddings, and grouped GDN metadata. Its
+oracle executes b13726 `add_hadamard_metadata` directly and compares exact
+writer calls or errors across 33 hand cases and 1,152 seeded manifests; all
+1,185 cases pass on Emacs and NeLisp.
