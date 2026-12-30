@@ -34,6 +34,7 @@ int main() {
     });
     const std::string inputs[] = {
         "<|start|> assistant<|channel|> analysis<|message|>Think<|end|><|start|> assistant<|channel|> final<|message|>Hi<|end|>",
+        "<|start|> assistant<|channel|> final<|message|>  padded<|end|>",
         "<|start|> assistant to=functions.special_function<|channel|> analysis<|message|>{\"arg1\":1}",
         "<|start|> assistant<|channel|> analysis to=functions.special_function<|message|>{\"arg1\":2}",
         "<|start|> assistant to=functions.special_function<|channel|> analysis<|message|>{\"arg1\":1}<|end|><|start|> assistant<|channel|> analysis to=functions.search<|message|>{\"arg1\":2}",

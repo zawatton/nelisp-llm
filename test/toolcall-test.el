@@ -2760,7 +2760,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 5) (= mismatches 0))))
+       (and (= count 6) (= mismatches 0))))
     (let* ((source-input
             "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?<|end|>")
            (expected-content nil) (expected-reasoning nil))
