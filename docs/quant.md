@@ -768,6 +768,7 @@ exposed by the approved Lisp sources.
 | GGUF metadata and tensor-directory reader | exact b13726 results for v2/v3, empty tables, all 37 GGML types, and a 220-tensor table on Emacs and NeLisp |
 | GGUF tensor payload range reads and output copying | exact reference metadata and tensor bytes for v2/v3, all 37 GGML types, and 220 tensors on Emacs and NeLisp |
 | GGUF output type/payload and metadata replacement | Q4_0 bytes match b13726; u32/f32/f64/string-array metadata round-trips through `gguf_init_from_file` on both runtimes |
+| Per-row GGUF tensor conversion with and without an importance matrix | two-row Q4_0 outputs match b13726 encoder bytes and reopen through its GGUF reader on Emacs and NeLisp |
 | Full quantize CLI planning and tensor encoding integration | not implemented yet; helper APIs are in place for the next integration step |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |

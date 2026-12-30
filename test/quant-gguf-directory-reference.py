@@ -44,9 +44,9 @@ def make_fixture(path, version, tensors_enabled):
         ])),
     ])
     tensor_defs = ([
-        ("blk.0.attn_q.weight", [32], 0, 0, 128),
-        ("blk.0.ffn_down.weight", [32, 2], 2, 128, 36),
-        ("blk.1.attn_v.weight", [256], 17, 192, 74),
+        ("blk.0.attn_q.weight", [32, 2], 0, 0, 256),
+        ("blk.0.ffn_down.weight", [32, 2], 2, 256, 36),
+        ("blk.1.attn_v.weight", [256], 17, 320, 74),
     ] if tensors_enabled else [])
     table = b""
     for name, dims, type_id, tensor_offset, _payload_size in tensor_defs:
@@ -62,8 +62,8 @@ def make_fixture(path, version, tensors_enabled):
         for i in range(size):
             payload[offset + i] = (type_id * 19 + len(name) + i * 7) & 255
         if name == "blk.0.attn_q.weight":
-            values = [(i % 11 - 5) / 3.0 for i in range(32)]
-            payload[offset:offset + size] = struct.pack("<32f", *values)
+            values = [(i % 11 - 5) / 3.0 for i in range(64)]
+            payload[offset:offset + size] = struct.pack("<64f", *values)
     path.write_bytes(header + b"\x00" * (data_start - len(header)) + payload)
 
 
@@ -292,29 +292,40 @@ int main(int argc, char **argv) {
       if label == "v3-full":
         input_floats = directory / "replace-input.f32"
         expected_quant = directory / "replace-q4_0.reference"
-        values = [(i % 11 - 5) / 3.0 for i in range(32)]
-        input_floats.write_bytes(struct.pack("<32f", *values))
+        weights_path = directory / "replace-weights.f32"
+        expected_weighted = directory / "replace-q4_0-weighted.reference"
+        values = [(i % 11 - 5) / 3.0 for i in range(64)]
+        input_floats.write_bytes(struct.pack("<64f", *values))
         with input_floats.open("rb") as source, expected_quant.open("wb") as target:
-            subprocess.run([str(type_adapter), "--encode", "2", "32"],
+            subprocess.run([str(type_adapter), "--encode", "2", "64"],
                            stdin=source, stdout=target, check=True)
+        weights = [0.5 + (i % 7) * 0.25 for i in range(64)]
+        weights_raw = struct.pack("<64f", *weights)
+        weights_path.write_bytes(weights_raw)
+        with expected_weighted.open("wb") as target:
+            subprocess.run([str(type_adapter), "--encode-imatrix", "2", "64"],
+                           input=input_floats.read_bytes() + weights_raw,
+                           stdout=target, check=True)
         for replacement_runtime_label, replacement_runtime in (
             ("Emacs", [os.environ.get("EMACS", "emacs"), "-Q", "--batch"]),
             ("NeLisp", [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
                         "-Q", "--batch"]),
         ):
           replacement_output = directory / f"{replacement_runtime_label}.replacement.gguf"
+          weighted_output = directory / f"{replacement_runtime_label}.weighted.gguf"
           replacement_script = directory / "replace-tensor.el"
           replacement_script.write_text(f''';;; -*- lexical-binding: t; -*-
 (require 'nl-llm-quantize-options)
 (let* ((directory (nl-llm-quantize-read-gguf-directory {json.dumps(str(model))}))
        (tensor (car (plist-get directory :tensors)))
-       (raw (nl-llm-quantize-read-gguf-tensor-range
-             directory tensor 0 (plist-get tensor :byte-size)))
-       (values (nl-llm-ggml-decode 'f32 raw (plist-get tensor :elements)))
-       (bytes (nl-llm-ggml-encode 'q4_0 values))
+       (bytes (nl-llm-quantize-convert-gguf-tensor directory tensor 'q4_0))
        (expected (with-temp-buffer (set-buffer-multibyte nil)
                    (insert-file-contents-literally {json.dumps(str(expected_quant))})
-                   (buffer-string))))
+                   (buffer-string)))
+       (weights-raw (with-temp-buffer (set-buffer-multibyte nil)
+                      (insert-file-contents-literally {json.dumps(str(weights_path))})
+                      (buffer-string)))
+       (weights (nl-llm-ggml-decode 'f32 weights-raw 64)))
   (unless (string= bytes expected)
     (error "GGUF writer fixture encoder mismatch"))
   (let ((result (nl-llm-quantize-write-gguf
@@ -322,6 +333,7 @@ int main(int argc, char **argv) {
                  (list (cons (plist-get tensor :name)
                              (list :type 'q4_0 :bytes bytes)))
                  (list (cons "general.file_type" (list :type 4 :value 2))
+                       (cons "general.alignment" (list :type 4 :value 128))
                        (cons "quant.test.extra_f32" (list :type 6 :value 1.25))
                        (cons "quant.test.extra_f64" (list :type 12 :value 2.5))
                        (cons "quant.test.extra_strings"
@@ -330,6 +342,7 @@ int main(int argc, char **argv) {
     (let ((first (car (plist-get result :tensors))))
       (unless (and (eq (plist-get first :type) 'q4_0)
                    (= (plist-get first :byte-size) (length expected))
+                   (= (plist-get result :alignment) 128)
                    (= (nl-llm-quantize--gguf-get
                        (plist-get result :metadata) "general.file_type") 2)
                    (= (nl-llm-quantize--gguf-get
@@ -356,7 +369,19 @@ int main(int argc, char **argv) {
                                     (list :type 'q4_0 :bytes (substring bytes 1)))))
                        nil)
               (error t))
-      (error "GGUF writer accepted malformed replacement size"))))
+      (error "GGUF writer accepted malformed replacement size")))
+  (let* ((weighted (nl-llm-quantize-convert-gguf-tensor
+                    directory tensor 'q4_0 weights))
+         (expected-weighted (with-temp-buffer (set-buffer-multibyte nil)
+                              (insert-file-contents-literally
+                               {json.dumps(str(expected_weighted))})
+                              (buffer-string))))
+    (unless (string= weighted expected-weighted)
+      (error "GGUF weighted tensor conversion mismatch"))
+    (nl-llm-quantize-write-gguf
+     directory {json.dumps(str(weighted_output))}
+     (list (cons (plist-get tensor :name)
+                 (list :type 'q4_0 :bytes weighted))))))
 ''')
           subprocess.run(replacement_runtime + ["-L", str(ROOT / "lisp"), "-L",
                                                 str(ROOT / "tools"), "-l",
@@ -367,8 +392,12 @@ int main(int argc, char **argv) {
           expected_line = f"B blk.0.attn_q.weight {expected_quant.read_bytes().hex()}\n"
           if expected_line not in replaced:
               raise SystemExit(f"{replacement_runtime_label} GGUF replacement payload mismatch")
-          if "T blk.0.attn_q.weight 32 1 1 1 2 0 18\n" not in replaced:
+          if "T blk.0.attn_q.weight 32 2 1 1 2 0 36\n" not in replaced:
               raise SystemExit(f"{replacement_runtime_label} GGUF replacement type/size mismatch")
+          output_header = replaced.splitlines()[0].split()
+          if (output_header[:5] != ["H", "3", "128", "8", "3"] or
+                  int(output_header[5]) % 128 != 0):
+              raise SystemExit(f"{replacement_runtime_label} GGUF alignment update mismatch")
           for reference_value in (
               "V general.file_type 2\n", "V quant.test.extra_f32 1.25\n",
               "V quant.test.extra_f64 2.5\n",
@@ -377,4 +406,12 @@ int main(int argc, char **argv) {
               if reference_value not in replaced:
                   raise SystemExit(f"{replacement_runtime_label} GGUF metadata override mismatch: "
                                    f"{reference_value!r}")
-          print(f"{replacement_runtime_label} GGUF replacement PASS type=q4_0 bytes=18")
+          print(f"{replacement_runtime_label} GGUF replacement PASS type=q4_0 bytes=36")
+          weighted_file = subprocess.run([str(ref_bin), str(weighted_output)],
+                                         check=True, text=True,
+                                         stdout=subprocess.PIPE).stdout
+          weighted_line = ("B blk.0.attn_q.weight " +
+                           expected_weighted.read_bytes().hex() + "\n")
+          if weighted_line not in weighted_file:
+              raise SystemExit(f"{replacement_runtime_label} weighted GGUF replacement mismatch")
+          print(f"{replacement_runtime_label} weighted GGUF replacement PASS")

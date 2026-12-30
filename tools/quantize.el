@@ -1546,6 +1546,56 @@ caller to process large payloads a piece at a time. Return unibyte bytes."
             (error "Short GGUF tensor range read"))
           bytes)))))
 
+(defun nl-llm-quantize-convert-gguf-tensor
+    (directory tensor target-type &optional imatrix)
+  "Convert one GGUF TENSOR in DIRECTORY to TARGET-TYPE and return its bytes.
+Rows are read, decoded, and encoded separately. IMATRIX, when supplied, must
+contain one weight per tensor element and is sliced in the same row order.
+When source and target types match, return the original payload bytes."
+  (let* ((source-name (plist-get tensor :type))
+         (source (nl-llm-ggml-type source-name))
+         (target (nl-llm-ggml-type target-type))
+         (source-symbol (intern (plist-get source :name)))
+         (target-symbol (intern (plist-get target :name)))
+         (dimensions (plist-get tensor :dimensions))
+         (row-elements (car dimensions))
+         (elements (plist-get tensor :elements))
+         (rows (/ elements row-elements)))
+    (unless (and (integerp elements) (> elements 0)
+                 (= (% elements row-elements) 0)
+                 (or (null imatrix)
+                     (and (sequencep imatrix) (= (length imatrix) elements))))
+      (error "Invalid GGUF tensor conversion arguments for %s"
+             (plist-get tensor :name)))
+    (if (eq source-symbol target-symbol)
+        (nl-llm-quantize-read-gguf-tensor-range
+         directory tensor 0 (plist-get tensor :byte-size))
+      (let* ((source-block (plist-get source :block))
+             (source-bytes (plist-get source :bytes))
+             (target-block (plist-get target :block))
+             (target-bytes (plist-get target :bytes)))
+        (unless (and (= (% row-elements source-block) 0)
+                     (= (% row-elements target-block) 0))
+          (error "GGUF row width is not aligned for %s -> %s"
+                 source-symbol target-symbol))
+        (with-temp-buffer
+          (set-buffer-multibyte nil)
+          (dotimes (row rows)
+            (let* ((input-size (* (/ row-elements source-block) source-bytes))
+                   (start (* row row-elements))
+                   (raw (nl-llm-quantize-read-gguf-tensor-range
+                         directory tensor (* row input-size) input-size))
+                   (values (nl-llm-ggml-decode source-symbol raw row-elements))
+                   (weights (and imatrix (cl-subseq imatrix start
+                                                    (+ start row-elements))))
+                   (encoded (nl-llm-ggml-encode target-symbol values weights))
+                   (expected-size (* (/ row-elements target-block) target-bytes)))
+              (unless (= (length encoded) expected-size)
+                (error "GGUF encoder returned the wrong row size for %s"
+                       (plist-get tensor :name)))
+              (insert encoded)))
+          (buffer-substring-no-properties (point-min) (point-max)))))))
+
 (defun nl-llm-quantize--gguf-pack-uint (value width)
   "Encode unsigned VALUE in WIDTH little-endian bytes."
   (unless (and (integerp value) (>= value 0) (< value (ash 1 (* 8 width))))
@@ -1693,8 +1743,7 @@ Each override is a (KEY :type TYPE :value VALUE) entry."
                                (nl-llm-quantize--gguf-pack-uint dimension 8))))
         (setq header
               (concat header (nl-llm-quantize--gguf-pack-uint type-id 4)
-                      (nl-llm-quantize--gguf-pack-uint offset 8))))
-      nil)
+                      (nl-llm-quantize--gguf-pack-uint offset 8)))))
     (let ((data-start
            (if tensors
                (* (/ (+ (length header) (1- alignment)) alignment) alignment)
@@ -1731,6 +1780,16 @@ Return the output's parsed GGUF directory after atomically installing it."
           (plist-put write-directory :metadata
                      (nl-llm-quantize--gguf-metadata-with-overrides
                       (plist-get directory :metadata) metadata-overrides)))
+    (setq alignment
+          (or (nl-llm-quantize--gguf-get
+               (plist-get write-directory :metadata) "general.alignment") 32))
+    (unless (and (= (or (nl-llm-quantize--gguf-type
+                        (plist-get write-directory :metadata) "general.alignment") 4)
+                    4)
+                 (integerp alignment) (> alignment 0)
+                 (= (logand alignment (1- alignment)) 0))
+      (error "GGUF output alignment must be a positive power-of-two UINT32"))
+    (setq write-directory (plist-put write-directory :alignment alignment))
     (dolist (entry replacements)
       (unless (and (consp entry) (stringp (car entry))
                    (listp (cdr entry)) (plist-member (cdr entry) :type)
