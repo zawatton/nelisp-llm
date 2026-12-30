@@ -401,6 +401,11 @@ CASES = [
      "{{ value.replace(first, 'X')|tojson }}|{{ value.split(first)|tojson }}|"
      "{{ value.rsplit(last)|tojson }}|{{ value.startswith(first) }}|"
      "{{ value.endswith(last) }}", {"value": "é😀a"}),
+    ("string membership searches UTF-8 bytes",
+     "{{ value[0] in value }}|{{ value[1] in value }}|"
+     "{{ value[2] in value }}|{{ 'é' in value }}|{{ value in value }}|"
+     "{{ 'z' in value }}|{{ value[0] not in value }}",
+     {"value": "é😀a"}),
 ]
 
 

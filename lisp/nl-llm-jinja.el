@@ -3594,7 +3594,14 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((or (equal operator "in") (equal operator "not in"))
          (let ((found (cond ((stringp right)
                             (and (stringp left)
-                                 (string-match-p (regexp-quote left) right)))
+                                 (let ((needle
+                                        (encode-coding-string
+                                         left 'utf-8-unix t))
+                                       (haystack
+                                        (encode-coding-string
+                                         right 'utf-8-unix t)))
+                                   (string-match-p
+                                    (regexp-quote needle) haystack))))
                            ((vectorp right)
                             (cl-some (lambda (item)
                                        (nl-llm-jinja--value-equal-p left item))
