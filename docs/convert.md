@@ -440,3 +440,8 @@ The shared `MmprojModel.prepare_metadata` path now matches b13726 directory
 naming and non-directory output-type templates, including positional, lower
 case, upper case, and escaped brace forms. Its oracle executes the source
 method against 260 directory and filename cases; all pass on both runtimes.
+The shared `MmprojModel.__init__` setup now validates MMPROJ architecture and
+text width, initializes text/audio config fallbacks, resolves encoder configs,
+selects block counts, and merges `preprocessor_config.json` with
+`processor_config.json` overlays. Its source-executed oracle covers 6 named
+cases and 256 seeded hparam/file shapes; 262 cases pass on both runtimes.

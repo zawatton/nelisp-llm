@@ -1546,6 +1546,77 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
              (basename (file-name-nondirectory fname-out)))
         (concat directory (nl-llm-convert--mmproj-fill-template basename output-type))))))
 
+(defun nl-llm-convert--mmproj-load-config-into (destination directory filename nested-key)
+  "Read FILENAME like b13726 and merge its NESTED-KEY dictionary into DESTINATION."
+  (let ((path (expand-file-name filename directory)))
+    (when (file-exists-p path)
+      (let ((config (with-temp-buffer
+                      (insert-file-contents path)
+                      (json-parse-buffer :object-type 'hash-table :array-type 'list
+                                         :null-object :null :false-object :false))))
+        (unless (hash-table-p config)
+          (error "TypeError: config file must contain an object"))
+        (let ((nested (gethash nested-key config :missing)))
+          (unless (eq nested :missing)
+            (unless (hash-table-p nested)
+              (error "TypeError: nested processor config must be an object"))
+            (maphash (lambda (key value) (puthash key value config)) nested)))
+        (maphash (lambda (key value) (puthash key value destination)) config))))
+  destination)
+
+(defun nl-llm-convert-mmproj-init-state
+    (hparams model-arch is-mistral has-audio has-vision directory)
+  "Apply b13726 MmprojModel.__init__ configuration and preprocessor setup."
+  (unless (equal model-arch "MMPROJ")
+    (error "TypeError: MmprojModel must be subclassed with model_arch = gguf.MODEL_ARCH.MMPROJ"))
+  (let* ((params (copy-hash-table hparams))
+         (mistral-p (nl-llm-convert--python-truthy-p is-mistral))
+         (vision-key (if mistral-p "vision_encoder" "vision_config"))
+         (audio-key (if (not (eq (gethash "whisper_config" params :missing) :missing))
+                        "whisper_config" "audio_config"))
+         (n-embd-text 0)
+         (global-config nil) (vision :null) (audio :null)
+         (block-count nil) (preprocessor (make-hash-table :test 'equal)))
+    (if mistral-p
+        (setq n-embd-text (gethash "dim" params 0))
+      (progn
+        (unless (not (eq (gethash "text_config" params :missing) :missing))
+          (puthash "text_config" (make-hash-table :test 'equal) params))
+        (unless (not (eq (gethash "audio_config" params :missing) :missing))
+          (puthash "audio_config" (make-hash-table :test 'equal) params))
+        (let ((text-config (gethash "text_config" params))
+              (merged (copy-hash-table params)))
+          (unless (hash-table-p text-config)
+            (error "TypeError: 'NoneType' object is not a mapping"))
+          (maphash (lambda (key value) (puthash key value merged)) text-config)
+          (let ((missing (make-symbol "missing")))
+            (setq n-embd-text
+                  (let ((value (gethash "hidden_size" merged missing)))
+                    (if (eq value missing) (gethash "n_embd" merged 0) value)))))))
+    (unless (and (numberp n-embd-text) (> n-embd-text 0))
+      (error "AssertionError: n_embd not found in hparams"))
+    (setq global-config (copy-hash-table params))
+    (setq vision (gethash vision-key global-config :null))
+    (setq audio (gethash audio-key global-config :null))
+    (when (and (eq vision :null) (eq audio :null))
+      (error "ValueError: vision_config / audio_config not found in hparams"))
+    (setq params (if (nl-llm-convert--python-truthy-p vision) vision
+                   (if (nl-llm-convert--python-truthy-p audio) audio params)))
+    (setq block-count
+          (if (and (nl-llm-convert--python-truthy-p has-audio)
+                   (nl-llm-convert--python-truthy-p has-vision))
+              128
+            (let ((value
+                   (nl-llm-convert-find-hparam
+                    params '("n_layers" "num_hidden_layers" "n_layer" "num_layers" "depth"
+                             "layers" "encoder_layers" "vt_num_hidden_layers") t)))
+              (if (null value) :null value))))
+    (nl-llm-convert--mmproj-load-config-into
+     preprocessor directory "preprocessor_config.json" "media_proc_cfg")
+    (nl-llm-convert--mmproj-load-config-into
+     preprocessor directory "processor_config.json" "image_processor")
+    (list params n-embd-text global-config vision audio block-count preprocessor)))
+
 (defun nl-llm-convert-mmproj-gguf-operations
     (ftype has-vision has-audio vision-hparams audio-hparams n-embd-text
            n-block-keys is-mistral preprocessor-config mistral-image-mean mistral-image-std)
