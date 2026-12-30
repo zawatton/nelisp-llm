@@ -184,6 +184,31 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-27", 0) == 0 &&
             emitted.insert(line).second) std::cout << line << '\n';
     }
+    for (const auto & entry : {std::pair<std::string, json>{"bounded-string-array",
+                         json{{"type", "array"},
+                              {"items", json{{"type", "string"}, {"minLength", 2}, {"maxLength", 4}}}}},
+                         {"date-string-array", json{{"type", "array"},
+                              {"items", json{{"type", "string"}, {"format", "date"}}}}},
+                         {"uuid-string-array", json{{"type", "array"},
+                              {"items", json{{"type", "string"}, {"format", "uuid"}}}}}}) {
+        const std::string name = entry.first == "bounded-string-array" ? "harmony-xml-parameter-value-28" :
+                                 entry.first == "date-string-array" ? "harmony-xml-parameter-value-29" :
+                                 "harmony-xml-parameter-value-30";
+        auto item_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), name, entry.second);
+        });
+        const auto item_grammar = build_grammar([&](const common_grammar_builder & builder) {
+            item_parser.build_grammar(builder);
+        });
+        std::istringstream item_lines(item_grammar);
+        for (std::string line; std::getline(item_lines, line);) {
+            if (line.rfind(name, 0) == 0 ||
+                (name == "harmony-xml-parameter-value-29" &&
+                 (line.rfind("date ::= ", 0) == 0 || line.rfind("date-string ::= ", 0) == 0)) ||
+                (name == "harmony-xml-parameter-value-30" && line.rfind("uuid ::= ", 0) == 0))
+                if (emitted.insert(line).second) std::cout << line << '\n';
+        }
+    }
     auto empty_object_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-26",
                         json{{"type", "object"}});

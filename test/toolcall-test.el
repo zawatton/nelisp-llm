@@ -2731,7 +2731,13 @@
                                 :empty-details (:type "object")
                                 :patterned-list (:type "array"
                                                  :items (:type "string" :pattern "^[A-Z]{2}$")
-                                                 :minItems 1 :maxItems 2))))
+                                                 :minItems 1 :maxItems 2)
+                                :bounded-string-list (:type "array"
+                                                      :items (:type "string" :minLength 2 :maxLength 4))
+                                :date-string-list (:type "array"
+                                                   :items (:type "string" :format "date"))
+                                :uuid-string-list (:type "array"
+                                                   :items (:type "string" :format "uuid")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
