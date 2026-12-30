@@ -1436,8 +1436,18 @@ int main() {
                                           object_branch,
                                           json{{"type", "integer"}, {"minimum", bound + 3},
                                                {"maximum", bound + 8}}})}}}}; break;
-                case 10: schema = json{{"anyOf", json::array({object_branch,
-                                                               json{{"type", "integer"}}})}}; break;
+                case 10:
+                    if (seed == 1337) {
+                        schema = json{{"oneOf", json::array({
+                            object_branch,
+                            json{{"type", "object"},
+                                 {"properties", json{{"label", json{{"type", "string"}}}}},
+                                 {"required", json::array({"label"})}}})}};
+                    } else {
+                        schema = json{{"anyOf", json::array({object_branch,
+                                                               json{{"type", "integer"}}})}};
+                    }
+                    break;
                 case 11: schema = json{{"type", "array"},
                                        {"items", json{{"type", "array"},
                                            {"minItems", 1}, {"maxItems", bound},
