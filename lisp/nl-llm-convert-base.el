@@ -1362,6 +1362,32 @@ and attention-dependent `f_proj' and `g_proj' output names."
                     ".weight") data))
      (t (cons name data)))))
 
+(defun nl-llm-convert-bailingmoe3-kv-b-proj (data block-id n-head v-head-dim qk-nope-head-dim)
+  "Split b13726 BailingMoeV3 `kv_b_proj' DATA into K and V tensors.
+Return two tensor-name/data pairs, with K transposed from
+`[heads, qk-nope, input]' to `[heads, input, qk-nope]'."
+  (let* ((shape (nl-llm-convert--nested-shape data))
+         (expected (* n-head (+ v-head-dim qk-nope-head-dim))))
+    (unless (and (integerp block-id) (= (car shape) expected))
+      (error "AssertionError"))
+    (let* ((input-dim (car (last shape)))
+           (kv (nl-llm-convert--reshape-list
+                (nl-llm-convert--flatten-list data)
+                (list n-head (+ v-head-dim qk-nope-head-dim) input-dim)))
+           (k (mapcar (lambda (head)
+                        (cl-loop for input-index below input-dim
+                                 collect (cl-loop for row below qk-nope-head-dim
+                                                  collect (nth input-index (nth row head)))))
+                      kv))
+           (v (mapcar (lambda (head) (nthcdr qk-nope-head-dim head)) kv))
+           (k-name (concat (nl-llm-convert--format-tensor-template
+                            (cdr (assoc-string "ATTN_K_B" nl-llm-convert--tensor-names)) block-id)
+                           ".weight"))
+           (v-name (concat (nl-llm-convert--format-tensor-template
+                            (cdr (assoc-string "ATTN_V_B" nl-llm-convert--tensor-names)) block-id)
+                           ".weight")))
+      (list (cons k-name k) (cons v-name v)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

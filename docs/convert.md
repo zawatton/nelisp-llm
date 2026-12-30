@@ -374,3 +374,8 @@ one ULP from Lisp `exp` followed by float32 rounding. Experiments with inputs
 -1.25, -1, 1, and 2 show that difference. Current exact fixtures use zero for
 that path; they do not establish arbitrary-value parity. Expert stacking and
 `kv_b_proj` splitting are also not yet ported.
+The BailingMoeV3 `kv_b_proj` split is now ported as well: b13726 reshapes
+`[heads * (v_head_dim + qk_nope_head_dim), input]`, splits its head dimension,
+transposes K, and emits the K and V B tensors. Its reference runner compares
+136 varied head and dimension shapes, including invalid first dimensions, on
+both runtimes.
