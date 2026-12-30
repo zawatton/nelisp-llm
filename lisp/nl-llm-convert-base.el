@@ -333,6 +333,28 @@ Append MoE interval and expert-used metadata when MOE-P is true."
                         (gethash "moe_every_n_layers" hparams))
                   (list 'add_expert_used_count (gethash "moe_top_k" hparams))))))
 
+(defun nl-llm-convert-nomicbert-tokenizer-xlmr-p (tokenizer-json)
+  "Return b13726 NomicBertModel._is_tokenizer_xlmroberta for TOKENIZER-JSON."
+  (let* ((missing (make-symbol "missing"))
+         (model (gethash "model" tokenizer-json missing)))
+    (when (eq model missing)
+      (signal 'error (list (concat (string 39) "model" (string 39)))))
+    (unless (hash-table-p model)
+      (signal 'error (list (concat "'" (if (eq model :null) "NoneType" "object")
+                                   "' object is not subscriptable"))))
+    (let ((tokenizer-type (gethash "type" model missing)))
+      (when (eq tokenizer-type missing)
+        (signal 'error (list (concat (string 39) "type" (string 39)))))
+      (cond ((equal tokenizer-type "Unigram") t)
+            ((equal tokenizer-type "WordPiece") :false)
+            (t (signal 'error
+                       (list (format "unknown tokenizer: %s"
+                                     (cond ((stringp tokenizer-type) tokenizer-type)
+                                           ((eq tokenizer-type :null) "None")
+                                           ((eq tokenizer-type :false) "False")
+                                           ((eq tokenizer-type t) "True")
+                                           (t (format "%s" tokenizer-type)))))))))))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)

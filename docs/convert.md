@@ -209,3 +209,7 @@ pass-through names.
 NomicBERT `set_gguf_parameters` now matches 1,283 source-executed MoE and
 non-MoE cases, including the order of inherited BERT calls before expert
 interval and expert-used-count metadata.
+
+NomicBERT's `_is_tokenizer_xlmroberta` decision matches 1,287 source-executed
+JSON cases. `Unigram` selects the XLM-RoBERTa path, `WordPiece` selects BERT,
+and unknown or missing model types preserve the reference errors.
