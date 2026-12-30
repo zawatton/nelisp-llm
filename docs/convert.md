@@ -544,5 +544,10 @@ mapping and full-model output parity are covered.
 The compressed-tensors NVFP4 preparation rename pass now matches the b13726
 ordered-map collision rules for packed weights, global weight scales, and global
 input scales. Its source-executed oracle covers 9 named states and 512 seeded
-maps on both runtimes. This slice records reciprocal scale-loader handling as a
-plan; numeric NVFP4 repacking remains open.
+maps on both runtimes. This slice records reciprocal scale-loader handling as a plan. Byte packing is
+covered separately; full NVFP4 orchestration and expert flushing remain open.
+
+The b13726 NVFP4 ModelOpt byte packer now extracts the packed nibble order,
+strips scale sign bits, and emits four-scale / 32-code superblocks with the
+reference logical shape. Its source-executed NumPy oracle covers 5 named cases
+and 128 seeded row/block shapes on both runtimes.

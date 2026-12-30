@@ -1757,6 +1757,54 @@ Existing destinations win; source scale values need reciprocal loaders."
                                         (if inverse t :false))))))))))
     entries))
 
+(defun nl-llm-convert-nvfp4-pack (weight scale)
+  "Apply b13726 ModelBase._nvfp4_pack to byte-list WEIGHT and SCALE.
+
+WEIGHT is packed as rows of bytes, eight bytes per NVFP4 block. SCALE holds
+one original E4M3 byte per block. Return (RAW-DATA LOGICAL-SHAPE)."
+  (let* ((weight-shape (nl-llm-convert--nested-shape weight))
+         (scale-shape (nl-llm-convert--nested-shape scale))
+         (out-features (car weight-shape))
+         (n-blocks (cadr scale-shape)))
+    (unless (and (= (length weight-shape) 2) (= (length scale-shape) 2)
+                 (= (length (nl-llm-convert--flatten-list weight))
+                    (* out-features n-blocks 8))
+                 (= (length (nl-llm-convert--flatten-list scale))
+                    (* out-features n-blocks))
+                 (= (% n-blocks 4) 0))
+      (error "ValueError: NVFP4 packed tensor shapes do not match"))
+    (let* ((weight-flat (nl-llm-convert--flatten-list weight))
+           (scale-flat (nl-llm-convert--flatten-list scale))
+           (n-super (/ n-blocks 4)))
+      (cl-labels
+          ((pack-super (row super)
+             (let ((first-block (* super 4)))
+               (append
+                (cl-loop for offset below 4
+                         collect (logand
+                                  (nth (+ (* row n-blocks) first-block offset)
+                                       scale-flat)
+                                  #x7f))
+                (cl-loop for block-offset below 4 append
+                         (let* ((block (+ first-block block-offset))
+                                (values
+                                 (cl-loop for byte-index below 8
+                                          for packed =
+                                          (nth (+ (* row n-blocks 8)
+                                                  (* block 8) byte-index)
+                                               weight-flat)
+                                          append (list (logand packed #x0f)
+                                                       (logand (ash packed -4) #x0f)))))
+                           (cl-loop for value-index below 8
+                                    collect (logior
+                                             (nth value-index values)
+                                             (ash (nth (+ value-index 8) values)
+                                                  4)))))))))
+        (list (cl-loop for row below out-features
+                       collect (cl-loop for super below n-super
+                                        append (pack-super row super)))
+              (list out-features (* n-super 64)))))))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name
