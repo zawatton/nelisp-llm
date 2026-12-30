@@ -413,6 +413,9 @@ quantized source module parents through filtered tensor names. Its generator
 extracts and runs the corresponding statements from b13726; 518 varied cases
 pass on both Emacs and NeLisp. Tensor repacking, KV cache scale setup, FP8
 conversion, and the rest of `prepare_tensors` remain unimplemented.
+`ModelBase._scale_is_trivial` now follows the b13726 scalar-count and strict
+`1e-6` sum test. A source-executed oracle checks seven boundary cases and 512
+seeded count/sum combinations; all 519 pass on Emacs and NeLisp.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.

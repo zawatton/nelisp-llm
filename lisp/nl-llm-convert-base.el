@@ -1523,6 +1523,11 @@ TENSOR-DTYPES is an ordered list of (NAME . DTYPE-NAME) pairs."
                  (nl-llm-convert--python-repr name)))))
     t))
 
+(defun nl-llm-convert-scale-is-trivial-p (numel float-sum)
+  "Apply b13726 `ModelBase._scale_is_trivial' to NUMEL and FLOAT-SUM."
+  (and (<= numel 1)
+       (< (abs (- (float float-sum) 1.0)) 1e-6)))
+
 (defun nl-llm-convert-is-nvfp4-compressed-tensors-p (quant-method quant-format groups)
   "Apply b13726 `ModelBase._is_nvfp4_compressed_tensors' to its arguments."
   (cond ((not (equal quant-method "compressed-tensors")) nil)
