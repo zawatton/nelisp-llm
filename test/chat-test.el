@@ -184,7 +184,8 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "get-filter-unknown-type" "dictsort-array" "dictsort-none"
                 "dictsort-number" "dictsort-undefined" "abs-string"
                 "abs-array" "abs-boolean" "abs-none" "abs-undefined" "e-alias" "e-alias-undefined" "unknown-filter-string" "unknown-filter-integer-method" "unknown-filter-none" "unknown-filter-undefined" "unknown-filter-array" "unknown-filter-object" "unknown-filter-boolean" "unknown-filter-float"
-                "unknown-method-string" "unknown-method-integer" "unknown-method-none" "unknown-method-undefined" "unknown-method-array" "unknown-method-object" "unknown-method-boolean" "unknown-method-float"))
+                "unknown-method-string" "unknown-method-integer" "unknown-method-none" "unknown-method-undefined" "unknown-method-array" "unknown-method-object" "unknown-method-boolean" "unknown-method-float"
+                "undefined-method-join-keyword" "undefined-method-join-count"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))
@@ -206,7 +207,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "select-odd" "reject-odd" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
-                  "reverse" "first" "last" "scalar-methods"
+                  "reverse" "first" "last" "scalar-methods" "undefined-methods"
                   "first-empty" "last-empty" "not-defined"
                   "comment-whitespace" "global-defined" "python-literals"
                   "test-tests" "test-registry" "chain"
