@@ -145,14 +145,20 @@ SCENARIO_TEMPLATE_NAMES = {
         "openai-gpt-oss-120b.jinja",
     ),
     "enable-thinking-on": (
+        "Apertus-8B-Instruct.jinja",
+        "CohereForAI-c4ai-command-r7b-12-2024-tool_use.jinja",
         "GLM-4.6.jinja", "HuggingFaceTB-SmolLM3-3B.jinja",
+        "NVIDIA-Nemotron-Nano-v2.jinja", "Qwen-QwQ-32B.jinja",
         "Qwen-Qwen3-0.6B.jinja", "Qwen3.5-4B.jinja",
-        "deepseek-ai-DeepSeek-V3.2.jinja",
+        "Reka-Edge.jinja", "deepseek-ai-DeepSeek-V3.2.jinja",
     ),
     "enable-thinking-off": (
+        "Apertus-8B-Instruct.jinja",
+        "CohereForAI-c4ai-command-r7b-12-2024-tool_use.jinja",
         "GLM-4.6.jinja", "HuggingFaceTB-SmolLM3-3B.jinja",
+        "NVIDIA-Nemotron-Nano-v2.jinja", "Qwen-QwQ-32B.jinja",
         "Qwen-Qwen3-0.6B.jinja", "Qwen3.5-4B.jinja",
-        "deepseek-ai-DeepSeek-V3.2.jinja",
+        "Reka-Edge.jinja", "deepseek-ai-DeepSeek-V3.2.jinja",
     ),
 }
 
