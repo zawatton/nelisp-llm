@@ -1037,18 +1037,22 @@ Return :global-bpw and copied :tensors, preserving the caller's entries."
 SLICES is a list of plists with positive :n-rows and :rows. Each row is a
 plist with binary32 :source and :dequantized vectors of equal length. Return
 the weighted sum in :error and :mse. This ports the unweighted branch of
-`compute_quant_error' for the unweighted and values-only paths. Activation,
-WCE, and trimming paths are handled separately."
+`compute_quant_error' for unweighted, values-only, and values-plus-activation
+paths. WCE and trimming paths are handled separately."
   (unless (and (listp slices)
                (cl-every
                 (lambda (slice)
                   (and (integerp (plist-get slice :n-rows))
                        (> (plist-get slice :n-rows) 0)
                        (listp (plist-get slice :rows))
-                       (let ((values (plist-get slice :values)))
-                         (or (null values)
-                             (and (vectorp values)
-                                  (cl-every #'numberp values))))
+                       (let ((values (plist-get slice :values))
+                             (activations (plist-get slice :activations)))
+                         (and (or (null values)
+                                  (and (vectorp values)
+                                       (cl-every #'numberp values)))
+                              (or (null activations)
+                                  (and (vectorp activations)
+                                       (cl-every #'numberp activations)))))
                        (cl-every
                         (lambda (row)
                           (let ((source (plist-get row :source))
@@ -1063,28 +1067,50 @@ WCE, and trimming paths are handled separately."
     (error "Invalid target MSE rows"))
   (let ((total 0.0))
     (dolist (slice slices)
-      (let ((sum 0.0) (count 0) (values (plist-get slice :values)))
+      (let ((sum 0.0) (count 0)
+            (values (plist-get slice :values))
+            (activations (plist-get slice :activations)))
         (dolist (row (plist-get slice :rows))
           (let ((source (plist-get row :source))
                 (decoded (plist-get row :dequantized))
-                (norm 0.0) (error-sum 0.0))
+                (norm 0.0) (error-sum 0.0)
+                (bias-sum 0.0) (bias-error 0.0))
+            (when (and values (/= (length values) (length source)))
+              (error "Target MSE weight length mismatch"))
+            (when (and activations (/= (length activations) (length source)))
+              (error "Target MSE activation length mismatch"))
             (dotimes (index (length source))
               (let* ((x (nl-llm-quantize--round-f32 (aref source index)))
                      (y (nl-llm-quantize--round-f32 (aref decoded index)))
                      (difference (- (float y) (float x))))
-                (when (and values (/= (length values) (length source)))
-                  (error "Target MSE weight length mismatch"))
-                (if values
-                    (let* ((weight (max 0.0
-                                        (nl-llm-quantize--round-f32
-                                         (aref values index))))
-                           (weighted-x (nl-llm-quantize--round-f32 (* weight x))))
-                      (setq norm
-                            (+ norm (nl-llm-quantize--round-f32
-                                     (* weighted-x x)))
-                            error-sum (+ error-sum (* weight difference difference))))
+                (cond
+                 ((and values activations)
+                  (let* ((weight (max 0.0
+                                      (nl-llm-quantize--round-f32
+                                       (aref values index))))
+                         (activation (float (nl-llm-quantize--round-f32
+                                             (aref activations index))))
+                         (variance (max 0.0 (- (float (nl-llm-quantize--round-f32
+                                                     (aref values index)))
+                                              (* activation activation)))))
+                    (setq norm (+ norm (* variance (float x) (float x)))
+                          error-sum (+ error-sum (* weight difference difference))
+                          bias-sum (+ bias-sum (* activation (float x)))
+                          bias-error (+ bias-error (* activation difference)))))
+                 (values
+                  (let* ((weight (max 0.0
+                                      (nl-llm-quantize--round-f32
+                                       (aref values index))))
+                         (weighted-x (nl-llm-quantize--round-f32 (* weight x))))
+                    (setq norm
+                          (+ norm (nl-llm-quantize--round-f32 (* weighted-x x)))
+                          error-sum (+ error-sum (* weight difference difference)))))
+                 (t
                   (setq norm (+ norm (nl-llm-quantize--round-f32 (* x x)))
-                        error-sum (+ error-sum (* difference difference))))))
+                        error-sum (+ error-sum (* difference difference)))))))
+            (when (and values activations)
+              (setq norm (+ norm (* bias-sum bias-sum))
+                    error-sum (+ error-sum (* bias-error bias-error))))
             (setq sum (+ sum (if (> norm 1.0e-12) (/ error-sum norm) 0.0))
                   count (1+ count))))
         (when (> count 0)
