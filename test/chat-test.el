@@ -479,6 +479,18 @@ Preserve an omitted tools field as undefined, as the reference does."
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((expected-file "test/fixtures/chat-utf8-length.expected"))
+  (nl-llm-chat-test-check
+   "UTF-8 string length matches reference byte counts"
+   (equal
+    (nl-llm-jinja-render
+     (nl-llm-jinja-compile
+      "{{ \"é\"|length }}|{{ \"😀\"|length }}|{{ \"é\".length() }}")
+     nil)
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
 (let ((template "{% if add_generation_prompt %}yes{% else %}no{% endif %}"))
   (nl-llm-chat-test-check
    "chat API defaults generation prompt on"

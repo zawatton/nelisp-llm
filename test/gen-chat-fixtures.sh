@@ -65,6 +65,10 @@ mkdir -p test/fixtures
   --output test/fixtures/chat-ascii-case.expected \
   test/chat-ascii-case.jinja >/dev/null 2>&1
 "$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-utf8-length.json \
+  --output test/fixtures/chat-utf8-length.expected \
+  test/chat-utf8-length.jinja >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-thinking.json \
   --output test/fixtures/chat-thinking.expected test/chat-thinking.jinja \
   >/dev/null 2>&1
