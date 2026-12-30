@@ -50,36 +50,37 @@ scenarios = [
         ("blk.3.attn_k.weight", "attention_k", 0),
     ]),
 ]
-RANDOM_SEED = 973148
-rng = random.Random(RANDOM_SEED)
 random_categories = ("attention_v", "attention_q", "attention_k", "ffn_down", "other")
-for _ in range(64):
-    count = rng.randrange(1, 65)
-    experts = rng.choice((1, 2, 8))
-    falcon = bool(rng.randrange(2))
-    items = []
-    attention_index = 0
-    down_index = 0
-    for ordinal in range(rng.randrange(12, 36)):
-        category = rng.choice(random_categories)
-        if category == "attention_v":
-            name = f"blk.{rng.randrange(count)}.attn_v.weight"
-            index = attention_index
-            attention_index += 1
-        elif category == "ffn_down":
-            layer = rng.randrange(count) if experts > 1 else down_index
-            suffix = "ffn_down_exps" if experts > 1 else "ffn_down"
-            name = f"blk.{layer}.{suffix}.weight"
-            index = down_index
-            down_index += 1
-        elif category == "attention_q":
-            name, index = f"blk.{rng.randrange(count)}.attn_q.weight", 0
-        elif category == "attention_k":
-            name, index = f"blk.{rng.randrange(count)}.attn_k.weight", 0
-        else:
-            name, index = f"misc.{ordinal}.weight", 0
-        items.append((name, category, index))
-    scenarios.append((experts, count, falcon, items))
+RANDOM_SEEDS = (973148, 32203, 61061, 820447, 741)
+for seed in RANDOM_SEEDS:
+    rng = random.Random(seed)
+    for _ in range(16):
+        count = rng.randrange(1, 65)
+        experts = rng.choice((1, 2, 8))
+        falcon = bool(rng.randrange(2))
+        items = []
+        attention_index = 0
+        down_index = 0
+        for ordinal in range(rng.randrange(12, 36)):
+            category = rng.choice(random_categories)
+            if category == "attention_v":
+                name = f"blk.{rng.randrange(count)}.attn_v.weight"
+                index = attention_index
+                attention_index += 1
+            elif category == "ffn_down":
+                layer = rng.randrange(count) if experts > 1 else down_index
+                suffix = "ffn_down_exps" if experts > 1 else "ffn_down"
+                name = f"blk.{layer}.{suffix}.weight"
+                index = down_index
+                down_index += 1
+            elif category == "attention_q":
+                name, index = f"blk.{rng.randrange(count)}.attn_q.weight", 0
+            elif category == "attention_k":
+                name, index = f"blk.{rng.randrange(count)}.attn_k.weight", 0
+            else:
+                name, index = f"misc.{ordinal}.weight", 0
+            items.append((name, category, index))
+        scenarios.append((experts, count, falcon, items))
 
 tensors = []
 expected_rows = []
@@ -190,7 +191,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
         f"                 '(f16 {types[int(manual_expected)]}))\n"
         "    (error \"ineligible tensor changed reference counters: %S\" actual)))"
     )
-    forms.append(f'(princ "ordered tensor-list mix PASS seed={RANDOM_SEED} cases={len(tensors)} each\\n")')
+    forms.append(f'(princ "ordered tensor-list mix PASS seeds={",".join(map(str, RANDOM_SEEDS))} cases={len(tensors)} each\\n")')
     script.write_text("\n".join(forms) + "\n")
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),

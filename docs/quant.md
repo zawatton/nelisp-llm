@@ -153,7 +153,7 @@ that adapter.
   placeholder names are not valid layer names.
 - `nl-llm-quantize-resolve-tensor-list` now assembles attention-v and FFN-down
   counters in tensor order for an already loaded metadata list. A source-checked
-  1,461-tensor sequence covers dense and expert FFN-down names, attention-v
+  1,876-tensor sequence across five printed seeds covers dense and expert FFN-down names, attention-v
   ordering, Falcon selection, eight-expert attention-v/K, and unrelated
   categories on both runtimes. Manual overrides, pure mode, and per-tensor
   quantization exclusions follow `llama_tensor_get_type`'s early exits and do
@@ -786,7 +786,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
 | Tensor quantization eligibility | exact results for 5,576 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 35,788 cases per path on Emacs and NeLisp |
-| Ordered tensor-list resolver context assembly | exact b13726 Q4_K_M results for 1,461 tensors across dense, expert, Falcon, and eight-expert sequences on Emacs and NeLisp |
+| Ordered tensor-list resolver context assembly | exact b13726 Q4_K_M results for 1,876 tensors across five seeds, dense/expert/Falcon/eight-expert sequences on Emacs and NeLisp |
 | Q5_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 14,104 cases per path on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down adjustments plus resolver callback | exact results for 32,096 cases per path on Emacs and NeLisp |
 | Q3_K_M category adjustments and resolver callback | exact results for 12,823 cases per path on Emacs and NeLisp |
