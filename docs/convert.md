@@ -321,4 +321,8 @@ non-finite, and subnormal tensor cases also remain unverified.
 
 Bloom's GGUF metadata method matches 68 b13726 source executions, including
 the `hidden_size`/`n_embed` and `n_head`/`num_attention_heads` fallbacks,
-sequence-length defaulting, and missing-parameter assertions.
+sequence-length defaulting, and missing-parameter assertions. Its QKV
+reordering matches 70 source executions for attention weights and biases,
+including ordinary tensors, name prefix removal, and the source regex's
+trailing-name behavior. The reference body runs against NumPy-backed tensor
+shims because PyTorch is not installed in this environment.

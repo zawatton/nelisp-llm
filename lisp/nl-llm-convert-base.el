@@ -996,6 +996,61 @@ precedence as Bloom's Python dictionary lookups."
             (list 'add_layer_norm_eps epsilon)
             (list 'add_file_type file-type)))))
 
+(defun nl-llm-convert--flatten-list (value)
+  "Flatten nested list VALUE in row-major order."
+  (if (listp value)
+      (apply #'append (mapcar #'nl-llm-convert--flatten-list value))
+    (list value)))
+
+(defun nl-llm-convert--reshape-list (flat dimensions)
+  "Reshape row-major FLAT values to nested list DIMENSIONS."
+  (if (= (length dimensions) 1)
+      (cl-subseq flat 0 (car dimensions))
+    (let* ((width (apply #'* (cdr dimensions)))
+           (result nil))
+      (dotimes (index (car dimensions))
+        (push (nl-llm-convert--reshape-list
+               (cl-subseq flat (* index width) (* (1+ index) width))
+               (cdr dimensions)) result))
+      (nreverse result))))
+
+(defun nl-llm-convert-bloom-modify-tensor-step (name data n-head n-embed)
+  "Apply b13726 BloomModel.modify_tensors to NAME and nested-list DATA.
+N-HEAD and N-EMBED must resolve from the model hparams. Reorder Bloom QKV
+weight and bias tensors into the contiguous query, key, and value layout."
+  (when (or (null n-head) (null n-embed))
+    (error "AssertionError"))
+  (let ((name (replace-regexp-in-string "transformer\\." "" name t t)))
+    (cond
+     ((string-match-p "\\`h\\.[0-9]+\\.self_attention\\.query_key_value\\.weight" name)
+      (let* ((heads n-head)
+             (embed n-embed)
+             (head-dim (/ embed heads))
+             (flat (nl-llm-convert--flatten-list data))
+             (group nil))
+        (dotimes (qkv 3)
+          (dotimes (head heads)
+            (dotimes (dim head-dim)
+              (dotimes (column embed)
+                (push (nth (+ (* (+ (* head 3) qkv) head-dim embed)
+                              (* dim embed) column)
+                           flat)
+                      group)))))
+        (cons name (nl-llm-convert--reshape-list
+                    (nreverse group) (list (* 3 heads head-dim) embed)))))
+     ((string-match-p "\\`h\\.[0-9]+\\.self_attention\\.query_key_value\\.bias" name)
+      (let* ((heads n-head)
+             (embed n-embed)
+             (head-dim (/ embed heads))
+             (flat (nl-llm-convert--flatten-list data))
+             (group nil))
+        (dotimes (qkv 3)
+          (dotimes (head heads)
+            (dotimes (dim head-dim)
+              (push (nth (+ (* head 3 head-dim) (* qkv head-dim) dim) flat) group))))
+        (cons name (nreverse group))))
+     (t (cons name data)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
