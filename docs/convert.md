@@ -1112,3 +1112,9 @@ NeLisp.
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
+
+EmbeddingGemma2 vision/audio tensor conversion prefixes each incoming tower
+name with `model.` and delegates to the Gemma4 vision/audio tensor transforms.
+The b13726 `EmbeddingGemma2VisionAudioModel.modify_tensors` method is executed
+directly by the shared shape generator; the combined Emacs and NeLisp check
+covers 1,033 cases.

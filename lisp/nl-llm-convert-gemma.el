@@ -1075,6 +1075,14 @@ When TENSOR-MAP is non-nil, use it for the final GGUF name mapping."
                  ".output_max" ".output_min")))))
     (list :outputs (list (cons new-name data)))))
 
+(defun nl-llm-convert-embedding-gemma2-vision-audio-modify-step
+    (name data &optional tensor-map)
+  "Apply EmbeddingGemma2VisionAudioModel.modify_tensors to NAME and DATA.
+The model reuses Gemma4 vision/audio transforms after adding the `model.'
+prefix to each incoming tensor name."
+  (nl-llm-convert-gemma4-vision-audio-modify-step
+   (concat "model." name) data tensor-map))
+
 (defun nl-llm-convert-gemma4-unified-vision-audio-init-hparams
     (vision-hparams audio-hparams)
   "Return Gemma4UnifiedVisionAudioModel's post-parent hparam dictionaries."

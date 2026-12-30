@@ -30,6 +30,20 @@ class Gemma4VisionAudioModel(MmprojModel):
     pass
 ''')
 stub.body[1].body = methods
+embedding_class = next(node for node in tree.body
+                       if isinstance(node, ast.ClassDef)
+                       and node.name == 'EmbeddingGemma2VisionAudioModel')
+embedding_method = next(node for node in embedding_class.body
+                        if isinstance(node, ast.FunctionDef)
+                        and node.name == 'modify_tensors')
+for arg in (*embedding_method.args.posonlyargs, *embedding_method.args.args,
+            *embedding_method.args.kwonlyargs):
+    arg.annotation = None
+embedding_method.returns = None
+stub.body.append(ast.ClassDef(
+    name='EmbeddingGemma2VisionAudioModel',
+    bases=[ast.Name(id='Gemma4VisionAudioModel', ctx=ast.Load())],
+    keywords=[], body=[embedding_method], decorator_list=[]))
 
 def f32(value):
     return struct.unpack('<f', struct.pack('<f', value))[0]
@@ -113,6 +127,18 @@ def execute(case):
     except Exception as error:
         return {'error': f'{type(error).__name__}: {error}'}
 
+def execute_embedding(case):
+    model = scope['EmbeddingGemma2VisionAudioModel']()
+    model.hparams_audio = {}
+    try:
+        tensor = torch.tensor(case['data'], dtype=torch.float32)
+        name = case['name'].removeprefix('model.')
+        outputs = list(model.modify_tensors(tensor, name, case['bid']))
+        return {'outputs': [[name, data.tolist(), list(data.shape)]
+                            for name, data in outputs]}
+    except Exception as error:
+        return {'error': f'{type(error).__name__}: {error}'}
+
 cases = [
     {'label': 'scalar-audio-mix', 'name': 'model.audio_tower.input_mix', 'data': 0.25, 'bid': None},
     {'label': 'audio-scale-softplus', 'name': 'model.audio_tower.encoder.per_dim_scale',
@@ -174,5 +200,6 @@ for seed in range(64):
 
 for case in cases:
     case['expected'] = execute(case)
+    case['embedding_expected'] = execute_embedding(case)
 Path(sys.argv[1]).write_text(json.dumps(cases), encoding='utf-8')
 print(f'generated {len(cases)} Gemma4 vision/audio modification cases from b13726')

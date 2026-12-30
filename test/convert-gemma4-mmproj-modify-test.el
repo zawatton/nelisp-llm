@@ -28,8 +28,30 @@
                    (gethash "label" case) expected-error actual))
         (unless (and (eq (car-safe actual) :outputs) (equal (cadr actual) outputs))
           (error "Gemma4 mmproj modify case %s expected %S, got %S"
-                 (gethash "label" case) outputs actual))))
+                 (gethash "label" case) outputs actual)))
+      (let* ((embedding-expected (gethash "embedding_expected" case))
+             (embedding-error (gethash "error" embedding-expected))
+             (embedding-name
+              (replace-regexp-in-string "\\`model\\." "" (gethash "name" case)))
+             (embedding-actual
+              (condition-case err
+                  (nl-llm-convert-embedding-gemma2-vision-audio-modify-step
+                   embedding-name (gethash "data" case))
+                (error (list :error
+                             (replace-regexp-in-string
+                              "[‘’]" "'" (error-message-string err))))))
+             (embedding-outputs
+              (mapcar (lambda (item) (cons (car item) (cadr item)))
+                      (gethash "outputs" embedding-expected))))
+        (if embedding-error
+            (unless (equal embedding-actual (list :error embedding-error))
+              (error "EmbeddingGemma2 vision/audio case %s expected error %S, got %S"
+                     (gethash "label" case) embedding-error embedding-actual))
+          (unless (and (eq (car-safe embedding-actual) :outputs)
+                       (equal (cadr embedding-actual) embedding-outputs))
+            (error "EmbeddingGemma2 vision/audio case %s expected %S, got %S"
+                   (gethash "label" case) embedding-outputs embedding-actual)))))
     (setq count (1+ count)))
-  (princ (format "Gemma4 mmproj modification parity: %d cases passed\n" count)))
+  (princ (format "Gemma4 and EmbeddingGemma2 mmproj modification parity: %d cases passed\n" count)))
 
 ;;; convert-gemma4-mmproj-modify-test.el ends here
