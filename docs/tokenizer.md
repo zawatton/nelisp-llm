@@ -663,3 +663,44 @@ therefore cannot produce expected vectors for those tokenizer cases.
 The latest measurements after the shared Tekken/Youtu/Zonos3 spacing fixes
 are 1.480 s for 100 KB in Emacs and 2.154 s in NeLisp. Seed 902510 verifies
 those fixes across all 341 generated configurations.
+
+## Metadata and tiny_aya follow-up
+
+The b13726 load order was corrected for explicit `add_bos_token=false`: the
+pre-tokenizer and model values now supply defaults, the metadata key overrides
+them, and the Gemma 4 workaround is applied last. The SPM `metaspace.prepend`
+path also checks `add_space_prefix` before injecting a first space. Focused
+reference comparisons for Llama SPM with `add_space_prefix=false` and Llama
+BPE with `add_bos_token=false` now match. Tiny Aya right-groups mixed Unicode
+digit runs across the full run; the regression test includes ASCII and Arabic
+digits. DeepSeek3 punctuation handling now leaves a preceding space outside a
+CJK run, matching the order of its CJK and final regex passes.
+
+The fuzzer can generate absent/false/true variants for each boolean metadata
+key on each shipped vocabulary with `LLM_TOKENIZER_BOOL_MATRIX=1`; set
+`LLM_TOKENIZER_BOOL_MATRIX_BASE` to one GGUF basename to bound a run to one
+vocabulary. The runner prints a completion line for each vocabulary. Boolean
+matrices for Llama BPE, Llama SPM, and BERT/WPM (12 keys, absent/false/true,
+432 cases each) passed on both runtimes. A targeted Baichuan `add_bos_token=false`
+variant passed 12 cases on both runtimes.
+
+The fresh seed 902516 sweep covered 59 vocabularies and 7,080 cases. Before
+the latest Spark2.5 exploration it had 8 ID-vector differences per runtime,
+all in Spark2.5; both detokenized-byte columns had zero differences. The
+Spark2.5 source-order mismatch is still open: its whitespace and line-ending
+pass boundaries need a faithful port. Do not treat the current broad sweep as
+zero-difference evidence. The reference's failing Spark2.5 example includes
+`a...a SPACE LF U+1D4B7`, where b13726 produces separate space and newline
+tokens; the Lisp path currently merges that boundary. Other failing cases
+remain in `/tmp/llm-tokenizer-fuzz-902516/37.in` (model variant 37).
+
+The complete Emacs fixture suite passed with zero differences: core 127, WPM
+46, SPM 127, special 16, models 1,838, and line endings 4; 100 KB encode
+took 0.928 s. NeLisp passed the same groups with zero differences and took
+0.686 s for 100 KB. The explicit Llama SPM `add_space_prefix=false`, Llama
+BPE and Baichuan `add_bos_token=false`, and Tiny Aya mixed Unicode digit cases
+are covered by the recent metadata/Unicode fixes. A direct reference comparison
+of Tiny Aya's `⅗1234567٠١٢` case on the Llama BPE vocabulary now matches the
+reference vector `71567,100,16,11727,19282,109321,109610,110546` on both
+runtimes. Tiny Aya's decimal `num3` pass stays separate from its following
+o200k pass so preceding nondecimal number characters cannot swallow that run.

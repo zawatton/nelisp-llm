@@ -31,6 +31,8 @@ for model in models:
         reason = ("reference NOLOAD" if ref.stdout.strip() == "NOLOAD"
                   else "reference abort: " + ref.stderr.splitlines()[-1][:120])
         failures.append((model.stem, reason, desc[:100]))
+        print(f"vocab {model.stem}/{len(models)} reference skipped: {reason}",
+              flush=True)
         continue
     expected = ref.stdout.splitlines()
     case_inputs = inp.read_text().splitlines()
@@ -84,6 +86,7 @@ for model in models:
                 if first_index is not None and first_index < len(case_inputs):
                     detail += " input=" + case_inputs[first_index][:180]
             failures.append((model.stem, name + " " + str(differences), desc[:100] + detail))
+    print(f"vocab {model.stem}/{len(models)} checked", flush=True)
 print(f"seed={seed} models={len(models)} cases={totals['emacs'][0]} "
       f"emacs_ids={totals['emacs'][1]} emacs_unparse={totals['emacs'][2]} "
       f"emacs_plain={totals['emacs'][3]} nelisp_ids={totals['nelisp'][1]} "

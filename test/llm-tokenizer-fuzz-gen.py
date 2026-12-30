@@ -78,6 +78,8 @@ def build(raw, kv, overrides):
         data += raw[whole_start:end]
         count += 1
     for key, value in overrides.items():
+        if value is None:
+            continue
         data += gguf_string(key)
         if isinstance(value, bool):
             data += struct.pack("<IB", 7, value)
@@ -91,7 +93,26 @@ source = (root / "src/src/llama-vocab.cpp").read_text()
 pres = sorted(set(re.findall(r'tokenizer_pre == "([^"]*)"', source)))
 bases = sorted(glob.glob(str(root / "src/models/ggml-vocab-*.gguf")))
 pre_matrix = os.environ.get("LLM_TOKENIZER_PRE_MATRIX") == "1"
-if pre_matrix:
+bool_matrix = os.environ.get("LLM_TOKENIZER_BOOL_MATRIX") == "1"
+if bool_matrix:
+    only_base = os.environ.get("LLM_TOKENIZER_BOOL_MATRIX_BASE")
+    if only_base:
+        bases = [base for base in bases if Path(base).name == only_base]
+        if not bases:
+            raise RuntimeError("boolean matrix base not found: " + only_base)
+    bool_names = (
+        "add_bos_token", "add_eos_token", "add_sep_token", "add_space_prefix",
+        "remove_extra_whitespaces", "clean_spaces", "escape_whitespaces",
+        "treat_whitespace_as_suffix", "dna_auto_tags", "normalizer.nfc",
+        "normalizer.lowercase",
+        "normalizer.strip_accents",
+    )
+    jobs = []
+    for base in bases:
+        for name in bool_names:
+            for value in (None, False, True):
+                jobs.append((base, {"tokenizer.ggml." + name: value}))
+elif pre_matrix:
     by_name = {Path(base).name: base for base in bases}
     matrix_bases = [by_name.get("ggml-vocab-qwen2.gguf"),
                     by_name.get("ggml-vocab-llama-bpe.gguf"),
@@ -191,6 +212,12 @@ for index, (base, overrides) in enumerate(jobs):
                 data = text_shape[case_index - 2].encode()
             elif case_index == 8:
                 data = "word  1234567".encode()
+            elif case_index == 9:
+                data = "1234567٠١٢".encode()
+            elif case_index == 10:
+                data = (" " * 36 + "½").encode()
+            elif case_index == 11:
+                data = ("6" + " " * 10 + "9α").encode()
             elif case_index % 8 == 0:
                 invalid = [b"\x80", b"\xc0\xaf", b"\xe0\x80\x80",
                            b"\xed\xa0\x80", b"\xf0\x80\x80\x80",

@@ -140,6 +140,20 @@
   #x1ecb1 #x1ecb4 #x1ed01 #x1ed2d #x1ed2f #x1ed3d #x1f100 #x1f10c #x1fbf0 #x1fbf9
   ])
 
+(defconst nl-llm-unicode-decimal-ranges [
+  #x30 #x39 #x660 #x669 #x6f0 #x6f9 #x7c0 #x7c9 #x966 #x96f #x9e6 #x9ef
+  #xa66 #xa6f #xae6 #xaef #xb66 #xb6f #xbe6 #xbef #xc66 #xc6f #xce6 #xcef
+  #xd66 #xd6f #xde6 #xdef #xe50 #xe59 #xed0 #xed9 #xf20 #xf29 #x1040 #x1049
+  #x1090 #x1099 #x17e0 #x17e9 #x1810 #x1819 #x1946 #x194f #x19d0 #x19d9 #x1a80 #x1a89
+  #x1a90 #x1a99 #x1b50 #x1b59 #x1bb0 #x1bb9 #x1c40 #x1c49 #x1c50 #x1c59 #xa620 #xa629
+  #xa8d0 #xa8d9 #xa900 #xa909 #xa9d0 #xa9d9 #xa9f0 #xa9f9 #xaa50 #xaa59 #xabf0 #xabf9
+  #xff10 #xff19 #x104a0 #x104a9 #x10d30 #x10d39 #x11066 #x1106f #x110f0 #x110f9 #x11136 #x1113f
+  #x111d0 #x111d9 #x112f0 #x112f9 #x11450 #x11459 #x114d0 #x114d9 #x11650 #x11659 #x116c0 #x116c9
+  #x11730 #x11739 #x118e0 #x118e9 #x11950 #x11959 #x11c50 #x11c59 #x11d50 #x11d59 #x11da0 #x11da9
+  #x11f50 #x11f59 #x16a60 #x16a69 #x16ac0 #x16ac9 #x16b50 #x16b59 #x1d7ce #x1d7ff #x1e140 #x1e149
+  #x1e2f0 #x1e2f9 #x1e4f0 #x1e4f9 #x1e950 #x1e959 #x1fbf0 #x1fbf9
+  ])
+
 (defconst nl-llm-unicode-mark-ranges [
   #x300 #x36f #x483 #x489 #x591 #x5bd #x5bf #x5bf #x5c1 #x5c2 #x5c4 #x5c5
   #x5c7 #x5c7 #x610 #x61a #x64b #x65f #x670 #x670 #x6d6 #x6dc #x6df #x6e4
@@ -774,6 +788,10 @@
 (defun nl-llm-unicode-digit-p (c)
   "Return non-nil for a Unicode number C."
   (nl-llm-unicode--in-ranges-p c nl-llm-unicode-digit-ranges))
+
+(defun nl-llm-unicode-decimal-p (c)
+  "Return non-nil for a Unicode decimal digit C (Unicode Nd)."
+  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-decimal-ranges))
 
 (defun nl-llm-unicode-mark-p (c)
   "Return non-nil for a Unicode mark C."

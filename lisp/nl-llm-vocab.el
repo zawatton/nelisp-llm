@@ -527,15 +527,18 @@ IDS maps token spellings to IDs."
        :escape-whitespaces
        (member pre '("gemma4" "granite-embed-multi-311m" "sarvam-moe"
                      "domyn-small" "mmbert"))
-       :add-bos (or (member pre '("gemma4" "granite-embed-multi-311m"))
-                    (nl-llm-vocab--bool-default
-                     getter "add_bos_token"
-                     (or (member model '("llama" "bert"))
-                         (member pre '("llama3" "llama-v3" "llama-bpe"
-                                       "falcon3" "falcon-h1" "midm-2.0"
-                                       "jina-v5-nano" "lfm2" "tekken" "pixtral"
-                                       "tekken-num3" "chameleon"
-                                       "nemotron-3.5-embed")))))
+       :add-bos (let ((value (nl-llm-vocab--bool-default
+                             getter "add_bos_token"
+                             (or (member model '("llama" "bert"))
+                                 (member pre '("llama3" "llama-v3" "llama-bpe"
+                                               "falcon3" "falcon-h1" "midm-2.0"
+                                               "jina-v5-nano" "lfm2" "tekken" "pixtral"
+                                               "tekken-num3" "chameleon"
+                                               "nemotron-3.5-embed"
+                                               "granite-embed-multi-311m"))))))
+                    ;; llama_vocab::impl::load forces BOS after metadata only
+                    ;; for the Gemma 4 pre-tokenizer.
+                    (if (member pre '("gemma4" "granite-embed-multi-311m")) t value))
        :add-space-prefix (nl-llm-vocab--bool-default getter "add_space_prefix"
                                                      (member model '("llama" "llama-spm")))
        :remove-extra-whitespaces (nl-llm-vocab--bool getter "remove_extra_whitespaces")
@@ -1336,8 +1339,16 @@ Each result is a cons whose car is `raw' or `token'."
                               (not (nl-llm-unicode-symbol-p c))))
                  (first (and prefix (< (1+ i) n)
                              (let ((next (aref text (1+ i))))
-                               (or (nl-llm-unicode-letter-p next)
-                                   (nl-llm-unicode-mark-p next))))))
+                               (and (or (nl-llm-unicode-letter-p next)
+                                        (nl-llm-unicode-mark-p next))
+                                    ;; cjk_run is a prior regex pass. Its
+                                    ;; matched chunk must not take this prefix.
+                                    (not (or (and (<= #x4e00 next)
+                                                  (<= next #x9fa5))
+                                             (and (<= #x3040 next)
+                                                  (<= next #x309f))
+                                             (and (<= #x30a0 next)
+                                                  (<= next #x30ff)))))))))
             (when (or letter-mark first)
               (setq j (if first (1+ i) i))
               (while (and (< j n)
@@ -1346,11 +1357,17 @@ Each result is a cons whose car is `raw' or `token'."
                 (setq j (1+ j)))
               (setq matched t))))
         (unless matched
-          (let ((space-prefix (and (= c ?\s) (< (1+ i) n)
-                                   (or (nl-llm-unicode-punct-p (aref text (1+ i)))
-                                       (nl-llm-unicode-symbol-p (aref text (1+ i))))))
-                (punct (or (nl-llm-unicode-punct-p c)
-                           (nl-llm-unicode-symbol-p c))))
+          (let* ((next (and (< (1+ i) n) (aref text (1+ i))))
+                 (next-cjk (and next
+                                (or (and (<= #x4e00 next) (<= next #x9fa5))
+                                    (and (<= #x3040 next) (<= next #x309f))
+                                    (and (<= #x30a0 next) (<= next #x30ff)))))
+                 (space-prefix
+                  (and (= c ?\s) next (not next-cjk)
+                       (or (nl-llm-unicode-punct-p next)
+                           (nl-llm-unicode-symbol-p next))))
+                 (punct (or (nl-llm-unicode-punct-p c)
+                            (nl-llm-unicode-symbol-p c))))
             (when (or punct space-prefix)
               (setq j (if space-prefix (1+ i) i))
               (while (and (< j n)
@@ -1364,7 +1381,9 @@ Each result is a cons whose car is `raw' or `token'."
         (unless matched
           (when (and spark (memq c '(?\r ?\n)))
             ;; Spark's source regex has the one-character CR/LF alternative
-            ;; before its generic whitespace alternatives.
+            ;; before generic whitespace.  Consecutive identical line
+            ;; endings stay in one regex run; a space before them is emitted
+            ;; by the preceding whitespace alternative.
             (setq j (1+ i) matched t)))
         (unless matched
           (when (nl-llm-unicode-space-p c)
@@ -1837,23 +1856,32 @@ When VIKING is non-nil, apply its final single-digit callback too."
     (nreverse out)))
 
 (defun nl-llm-vocab--superbpe-chunks (text)
-  "Split TEXT with SuperBPE's right-aligned three-digit boundaries."
+  "Split TEXT with SuperBPE's number-run and decimal lookahead passes."
   (let ((i 0) (start 0) (n (length text)) out)
     (while (< i n)
       (if (nl-llm-unicode-digit-p (aref text i))
-          (progn
-            (when (< start i) (push (substring text start i) out))
-            (let ((end i))
-              (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
-                (setq i (1+ i)))
-              (let* ((run-length (- i end)) (first (mod run-length 3)))
-                (when (= first 0) (setq first (min 3 run-length)))
-                (push (substring text end (+ end first)) out)
-                (setq end (+ end first))
-                (while (< end i)
-                  (push (substring text end (+ end 3)) out)
-                  (setq end (+ end 3))))
-              (setq start i)))
+          (let ((run-start i))
+            (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
+              (setq i (1+ i)))
+            (when (< start run-start)
+              (push (substring text start run-start) out))
+            (let ((chunk-start run-start) (j run-start))
+              (while (< j i)
+                (if (nl-llm-unicode-decimal-p (aref text j))
+                    (let ((decimal-end j))
+                      (while (and (< decimal-end i)
+                                  (nl-llm-unicode-decimal-p (aref text decimal-end)))
+                        (setq decimal-end (1+ decimal-end)))
+                      (let ((boundary (+ j (mod (- decimal-end j) 3))))
+                        (while (< boundary decimal-end)
+                          (when (> boundary chunk-start)
+                            (push (substring text chunk-start boundary) out)
+                            (setq chunk-start boundary))
+                          (setq boundary (+ boundary 3))))
+                      (setq j decimal-end))
+                  (setq j (1+ j))))
+              (when (< chunk-start i) (push (substring text chunk-start i) out)))
+            (setq start i))
         (setq i (1+ i))))
     (when (< start n) (push (substring text start n) out))
     (nreverse out)))
@@ -1909,6 +1937,20 @@ When VIKING is non-nil, apply its final single-digit callback too."
                              (substring text start i))) out)))))
     (nreverse out)))
 
+(defun nl-llm-vocab--tiny-decimal-run-p (text start)
+  "Return non-nil when TEXT at START begins a Tiny Aya decimal run.
+The first Tiny Aya regex requires the decimal run to end at a word boundary."
+  (let ((end start) (n (length text)))
+    (while (and (< end n) (nl-llm-unicode-decimal-p (aref text end)))
+      (setq end (1+ end)))
+    (and (> end start)
+         (or (= end n)
+             (let ((next (aref text end)))
+               (not (or (nl-llm-unicode-letter-p next)
+                        (nl-llm-unicode-mark-p next)
+                        (nl-llm-unicode-digit-p next)
+                        (= next ?_))))))))
+
 (defun nl-llm-vocab--tekken-chunks
     (text &optional num3 o200k tiny flint combined-number)
   "Split TEXT with Tekken rules; COMBINED-NUMBER selects GPT-4o spaces."
@@ -1960,13 +2002,17 @@ When VIKING is non-nil, apply its final single-digit callback too."
                           (nl-llm-unicode-digit-p (aref text run-end)))
                 (setq run-end (1+ run-end)))
               (if num3
-                (let* ((ascii (cl-loop for k from start below run-end
-                                       always (<= ?0 (aref text k) ?9)))
+                (let* ((all-decimal (and tiny
+                                         (cl-loop for k from start below run-end
+                                                  always (nl-llm-unicode-decimal-p
+                                                          (aref text k)))))
                        (after-word (and (< run-end n)
-                                        (or (letter (aref text run-end))
-                                            (= (aref text run-end) ?_))))
+                                        (let ((next (aref text run-end)))
+                                          (or (letter next) (mark next)
+                                              (nl-llm-unicode-digit-p next)
+                                              (= next ?_)))))
                        (right (or (not o200k)
-                                  (and tiny ascii (not after-word))))
+                                  (and all-decimal (not after-word))))
                        (first (mod (- run-end start) 3)))
                   (when (= first 0) (setq first (min 3 (- run-end start))))
                   (if (not right)
@@ -2017,11 +2063,50 @@ When VIKING is non-nil, apply its final single-digit callback too."
               (setq i (or newline-end
                           (if (and (> (- j i) 1) (< j n)
                                    (or combined-number
-                                       (not (nl-llm-unicode-digit-p (aref text j)))))
+                                       (not (if tiny
+                                                (nl-llm-vocab--tiny-decimal-run-p
+                                                 text j)
+                                              (nl-llm-unicode-digit-p
+                                               (aref text j))))))
                               (1- j) j)))
               (when (= i start) (setq i (1+ i)))
               (push (substring text start i) out))))))
       (nreverse out))))
+
+(defun nl-llm-vocab--tiny-aya-chunks (text)
+  "Apply Tiny Aya's decimal num3 pass, then its o200k regex pass."
+  (let ((i 0) (pending 0) (n (length text)) decimal-pieces)
+    (while (< i n)
+      (if (nl-llm-unicode-decimal-p (aref text i))
+          (let ((end (1+ i)))
+            (while (and (< end n)
+                        (nl-llm-unicode-decimal-p (aref text end)))
+              (setq end (1+ end)))
+            (if (or (= end n)
+                    (let ((next (aref text end)))
+                      (not (or (nl-llm-unicode-letter-p next)
+                               (nl-llm-unicode-mark-p next)
+                               (nl-llm-unicode-digit-p next)
+                               (= next ?_)))))
+                (progn
+                  (when (< pending i)
+                    (push (substring text pending i) decimal-pieces))
+                  (let* ((length (- end i)) (first (mod length 3)))
+                    (when (= first 0) (setq first (min 3 length)))
+                    (push (substring text i (+ i first)) decimal-pieces)
+                    (setq i (+ i first))
+                    (while (< i end)
+                      (push (substring text i (+ i 3)) decimal-pieces)
+                      (setq i (+ i 3))))
+                  (setq pending end))
+              (setq i end)))
+        (setq i (1+ i))))
+    (when (< pending n) (push (substring text pending n) decimal-pieces))
+    (let (chunks)
+      (dolist (piece (nreverse decimal-pieces))
+        (setq chunks (nconc chunks
+                            (nl-llm-vocab--tekken-chunks piece t t nil))))
+      chunks)))
 
 (defun nl-llm-vocab--bpe-generic (v text &optional unknown-token)
   "Apply ranked adjacent merges to TEXT and return ids.
@@ -2132,44 +2217,41 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
           (unless (= char (aref text i)) (setq same nil))
           (setq i (1+ i)))
         (when same
-          (let* ((one (nl-llm-vocab--direct-id v (char-to-string char)))
+          (let* ((one-text (char-to-string char))
                  (two-text (make-string 2 char))
+                 (three-text (make-string 3 char))
                  (four-text (make-string 4 char))
+                 (one (nl-llm-vocab--direct-id v one-text))
                  (two (nl-llm-vocab--direct-id v two-text))
+                 (three (nl-llm-vocab--direct-id v three-text))
                  (four (nl-llm-vocab--direct-id v four-text))
-                 (width (length (nl-llm-vocab-pieces v)))
                  (ranks (nl-llm-vocab-pair-ranks v))
-                 (one-pair (and one (gethash (+ (* one width) one) ranks)))
-                 (two-pair (and two (gethash (+ (* two width) two) ranks)))
-                 (two-one (and two one (gethash (+ (* two width) one) ranks)))
-                 (one-two (and one two (gethash (+ (* one width) two) ranks)))
-                 (three (and two-one (cdr two-one)))
-                 (r3 (make-string 3 char))
-                 (three-direct (nl-llm-vocab--direct-id v r3))
+                 (one-pair (gethash (cons one-text one-text) ranks))
+                 (two-pair (gethash (cons two-text two-text) ranks))
+                 (two-one (gethash (cons two-text one-text) ranks))
+                 (one-two (gethash (cons one-text two-text) ranks))
                  (safe (and one two four one-pair two-pair
-                            (= two (cdr one-pair))
-                            (= four (cdr two-pair))
+                            (= two (nl-llm-vocab--direct-id v two-text))
+                            (= four (nl-llm-vocab--direct-id v four-text))
                             (or (null two-one)
-                                (> (car two-one) (max (car one-pair) (car two-pair))))
+                                (> two-one (max one-pair two-pair)))
                             (or (null one-two)
-                                (> (car one-two) (max (car one-pair) (car two-pair)))))))
+                                (> one-two (max one-pair two-pair))))))
             (when (and safe
-                       (not (gethash (+ (* four width) four) ranks))
-                       (not (gethash (+ (* four width) one) ranks))
-                       (not (gethash (+ (* one width) four) ranks))
-                       (not (gethash (+ (* four width) two) ranks))
-                       (not (gethash (+ (* two width) four) ranks))
+                       (not (gethash (cons four-text four-text) ranks))
+                       (not (gethash (cons four-text one-text) ranks))
+                       (not (gethash (cons one-text four-text) ranks))
+                       (not (gethash (cons four-text two-text) ranks))
+                       (not (gethash (cons two-text four-text) ranks))
                        (or (not two-one)
-                           (and (> (car two-one) (car two-pair))
-                                (integerp three-direct)
-                                (= three three-direct)))
+                           (and three (> two-one two-pair)
+                                (not (gethash (cons four-text three-text) ranks))
+                                (not (gethash (cons three-text four-text) ranks))))
                        (let ((tail (mod n 4)))
                          (or (= tail 0)
                              (and (or (= tail 1) two)
                                   (or (/= tail 3)
-                                      (and two-one
-                                           (not (gethash (+ (* four width) three) ranks))
-                                           (not (gethash (+ (* three width) four) ranks))))))))
+                                      (and two-one three))))))
               (append (make-list (/ n 4) four)
                       (pcase (mod n 4)
                         (0 nil) (1 (list one)) (2 (list two))
@@ -2177,7 +2259,8 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
 
 (defun nl-llm-vocab--bpe (v text &optional unknown-token)
   "Apply ranked adjacent merges to TEXT and return ids."
-  (nl-llm-vocab--bpe-generic v text unknown-token))
+  (or (nl-llm-vocab--bpe-repeated-run v text unknown-token)
+      (nl-llm-vocab--bpe-generic v text unknown-token)))
 
 (defun nl-llm-vocab--han-p (c)
   "Return non-nil for the Han ranges used by llama.cpp WPM."
@@ -2696,7 +2779,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                          "minimax-m2" "granite-embed-multi-97m"))
                (nl-llm-vocab--tekken-chunks text t t nil nil t))
               ((member (nl-llm-vocab-pre v) '("tiny_aya" "cohere2moe"))
-               (nl-llm-vocab--tekken-chunks text t t t))
+               (nl-llm-vocab--tiny-aya-chunks text))
               ((equal (nl-llm-vocab-pre v) "minicpm5")
                (nl-llm-vocab--gpt2-chunks text nil nil nil t))
               ((equal (nl-llm-vocab-pre v) "chameleon")
@@ -2782,8 +2865,9 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
                                  (nl-llm-vocab-add-space-prefix v))))
             (when (and (equal (nl-llm-vocab-metaspace-prepend-scheme v) "first")
                        first-raw
-                       (not (string-prefix-p (if spm (nl-llm-vocab--bytes "▁") "▁") text))
-                       (or spm (nl-llm-vocab-escape-whitespaces v)))
+                       (or (and spm (nl-llm-vocab-add-space-prefix v))
+                           (and (not spm) (nl-llm-vocab-escape-whitespaces v)))
+                       (not (string-prefix-p (if spm (nl-llm-vocab--bytes "▁") "▁") text)))
               (setq text (concat (if spm (nl-llm-vocab--bytes "▁") "▁") text)))
             (setq first-raw nil)
             (when (and (not spm) (nl-llm-vocab-escape-whitespaces v))
