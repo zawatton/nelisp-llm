@@ -1354,7 +1354,8 @@ int main() {
                                                json{{"type", "string"}}})}}}}}}; break;
                 case 12: schema = json{{"anyOf", json::array({
                                           json{{"const", "ready"}},
-                                          json{{"type", "integer"}}})}}; break;
+                                          json{{"type", "integer"}, {"minimum", bound * 10 + 8},
+                                               {"maximum", bound * 10 + 27}}})}}; break;
                 case 13: schema = json{{"oneOf", json::array({
                                           json{{"enum", json::array({"red", "blue"})}},
                                           json{{"type", "integer"}}})}}; break;

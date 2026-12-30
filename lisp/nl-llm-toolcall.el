@@ -2786,6 +2786,140 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (or (listp type) (vectorp type)))
           (mapcar (lambda (item) (list :type item)) (append type nil))))))
 
+(defun nl-llm-toolcall--harmony-xml-integer-range
+    (minimum maximum &optional decimals-left nested)
+  "Return llama.cpp's b13726 GBNF for integer bounds MINIMUM and MAXIMUM."
+  (let ((int64-min (- (expt 2 63)))
+        (int64-max (1- (expt 2 63)))
+        (int-max (1- (expt 2 31)))
+        (decimals-left (or decimals-left 16))
+        (top-level (null nested)))
+    (with-temp-buffer
+      (cl-labels
+          ((digit-range (from to)
+             (insert "[")
+             (insert-char from)
+             (unless (= from to)
+               (insert "-") (insert-char to))
+             (insert "]"))
+           (more-digits (min-digits max-digits)
+             (insert "[0-9]")
+             (unless (and (= min-digits max-digits) (= min-digits 1))
+               (insert "{" (number-to-string min-digits))
+               (unless (= min-digits max-digits)
+                 (insert ",")
+                 (unless (= max-digits int-max)
+                   (insert (number-to-string max-digits))))
+               (insert "}")))
+           (uniform-range (from to)
+             (let ((index 0))
+               (while (and (< index (length from)) (< index (length to))
+                           (= (aref from index) (aref to index)))
+                 (setq index (1+ index)))
+               (when (> index 0) (insert "\"" (substring from 0 index) "\""))
+               (when (and (< index (length from)) (< index (length to)))
+                 (when (> index 0) (insert " "))
+                 (let* ((sub-length (- (length from) index 1))
+                        (from-char (aref from index))
+                        (to-char (aref to index))
+                        (from-sub (substring from (1+ index)))
+                        (to-sub (substring to (1+ index)))
+                        (zeros (make-string sub-length ?0))
+                        (nines (make-string sub-length ?9))
+                        (to-reached nil))
+                   (if (> sub-length 0)
+                       (progn
+                         (insert "(")
+                         (if (equal from-sub zeros)
+                             (progn (digit-range from-char (1- to-char))
+                                    (insert " ") (more-digits sub-length sub-length))
+                           (insert "[" (char-to-string from-char) "] ")
+                           (insert "(") (uniform-range from-sub nines) (insert ")")
+                           (when (< from-char (1- to-char))
+                             (insert " | ")
+                             (if (equal to-sub nines)
+                                 (progn (digit-range (1+ from-char) to-char)
+                                        (setq to-reached t))
+                               (digit-range (1+ from-char) (1- to-char)))
+                             (insert " ") (more-digits sub-length sub-length)))
+                         (unless to-reached
+                           (insert " | ") (digit-range to-char to-char)
+                           (insert " ") (uniform-range zeros to-sub))
+                         (insert ")"))
+                     (digit-range from-char to-char)))))))
+        (let ((has-min (/= minimum int64-min))
+              (has-max (/= maximum int64-max)))
+          (cond
+           ((and has-min has-max)
+            (cond
+             ((and (< minimum 0) (< maximum 0))
+              (insert "\"-\" (")
+              (insert (nl-llm-toolcall--harmony-xml-integer-range
+                       (- maximum) (- minimum)))
+              (insert ")"))
+             (t
+              (when (< minimum 0)
+                (insert "\"-\" (")
+            (insert (nl-llm-toolcall--harmony-xml-integer-range 0 (- minimum)))
+                (insert ") | ")
+                (setq minimum 0))
+              (let ((min-string (number-to-string minimum))
+                    (max-string (number-to-string maximum)))
+                (cl-loop for digits from (length min-string) below (length max-string) do
+                         (uniform-range min-string (make-string digits ?9))
+                         (setq min-string (concat "1" (make-string digits ?0)))
+                         (insert " | "))
+                (uniform-range min-string max-string)))))
+           ((and has-min (< minimum 0))
+            (insert "\"-\" (")
+            (insert (nl-llm-toolcall--harmony-xml-integer-range
+                     int64-min (- minimum) decimals-left t))
+            (insert ") | [0] | [1-9] ")
+            (more-digits 0 (1- decimals-left)))
+           ((and has-min (= minimum 0))
+            (if top-level
+                (progn (insert "[0] | [1-9] ")
+                       (more-digits 0 (max (1- decimals-left) 1)))
+              (more-digits 1 decimals-left)))
+           ((and has-min (<= minimum 9))
+            (let ((digit (+ ?0 minimum))
+                  (range-start (if top-level ?1 ?0))
+                  (less-decimals (max (1- decimals-left) 1)))
+              (when (> digit range-start)
+                (digit-range range-start (1- digit))
+                (insert " ") (more-digits 1 less-decimals) (insert " | "))
+              (digit-range digit ?9) (insert " ") (more-digits 0 less-decimals)))
+           (has-min
+            (let* ((min-string (number-to-string minimum))
+                   (length (length min-string))
+                   (digit (aref min-string 0))
+                   (less-decimals (max (1- decimals-left) 1))
+                   (range-start (if top-level ?1 ?0)))
+              (when (> digit range-start)
+                (digit-range range-start (1- digit))
+                (insert " ") (more-digits length less-decimals) (insert " | "))
+              (digit-range digit digit) (insert " (")
+              (insert (nl-llm-toolcall--harmony-xml-integer-range
+                       (string-to-number (substring min-string 1)) int64-max
+                       less-decimals t))
+              (insert ")")
+              (when (< digit ?9)
+                (insert " | ") (digit-range (1+ digit) ?9)
+                (insert " ") (more-digits (1- length) less-decimals))))
+           ((and has-max (>= maximum 0))
+            (when top-level
+              (insert "\"-\" [1-9] ") (more-digits 0 (max (1- decimals-left) 1))
+              (insert " | "))
+            (insert (nl-llm-toolcall--harmony-xml-integer-range
+                     0 maximum decimals-left nil)))
+           (has-max
+            (insert "\"-\" (")
+            (insert (nl-llm-toolcall--harmony-xml-integer-range
+                     (- maximum) int64-max decimals-left t))
+            (insert ")"))
+           (t (insert "integer"))))
+        (buffer-string)))))
+
 (defun nl-llm-toolcall--harmony-xml-union-branch (schema name quote)
   "Return the value, rules, and type markers for union branch SCHEMA at NAME."
   (let* ((type (plist-get schema :type))
@@ -2799,6 +2933,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
          (format-name (plist-get schema :format))
          (minimum (or (plist-get schema :minLength) 0))
          (maximum (or (plist-get schema :maxLength) 2147483647))
+         (integer-min (plist-get schema :minimum))
+         (integer-max (plist-get schema :maximum))
          (rules nil) (types (and type (list type))) (value nil))
     (cond
      (const-p
@@ -2827,7 +2963,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                           (mapconcat #'identity
                                                      (nreverse alternatives) " | "))) 
                             nested-rules))))
-     ((equal type "integer") (setq value "integer"))
+     ((equal type "integer")
+      (if (or integer-min integer-max)
+          (setq value name
+                rules (list (format "%s ::= (%s)\n" name
+                                    (nl-llm-toolcall--harmony-xml-integer-range
+                                     (or integer-min (- (expt 2 63)))
+                                     (or integer-max (1- (expt 2 63)))))))
+        (setq value "integer")))
      ((equal type "number") (setq value "number"))
      ((equal type "boolean") (setq value "boolean"))
      ((equal type "null") (setq value "null"))
@@ -3754,7 +3897,20 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                           branch-pattern branch-name quote)
                                                          (format "%s ::= string\n" branch-name)))))
                                     branch-name)
-                                   ((equal branch-type "integer") "integer")
+                                   ((equal branch-type "integer")
+                                    (if (or (plist-member branch :minimum)
+                                            (plist-member branch :maximum))
+                                        (progn
+                                          (setq branch-rules
+                                                (append branch-rules
+                                                        (list (format "%s ::= (%s)\n" branch-name
+                                                                      (nl-llm-toolcall--harmony-xml-integer-range
+                                                                       (or (plist-get branch :minimum)
+                                                                           (- (expt 2 63)))
+                                                                       (or (plist-get branch :maximum)
+                                                                           (1- (expt 2 63))))))))
+                                          branch-name)
+                                      "integer"))
                                    ((equal branch-type "number") "number")
                                    ((equal branch-type "boolean") "boolean")
                                    ((equal branch-type "null") "null")
