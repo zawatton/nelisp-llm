@@ -196,6 +196,7 @@ than writing expected output by hand.
 | 136 | Harmony XML empty objects with `additionalProperties: true` (`common/json-schema-to-grammar.cpp`) | Pass | The schema root delegates to b13726's generic `object` production and emits its shared `object` and `value` rules |
 | 137 | Harmony XML empty objects with schema-valued `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Arbitrary string keys and integer values use the reference's repeated additional key/value production without a declared-key exclusion rule |
 | 138 | Harmony XML string-pattern `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra keys exclude the declared name, and their values follow the reference's bounded `^x{2,3}$` string production |
+| 139 | Harmony XML date-formatted `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | The extra value refers to the shared date string grammar emitted by the reference |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

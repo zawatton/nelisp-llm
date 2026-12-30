@@ -2773,7 +2773,11 @@
                                 :patterned-additional (:type "object"
                                                           :properties (:name (:type "string"))
                                                           :additionalProperties
-                                                          (:type "string" :pattern "^x{2,3}$")))))
+                                                          (:type "string" :pattern "^x{2,3}$"))
+                                :dated-additional (:type "object"
+                                                      :properties (:name (:type "string"))
+                                                      :additionalProperties
+                                                      (:type "string" :format "date")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
