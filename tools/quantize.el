@@ -832,6 +832,73 @@ selection pool, matching the early `target_bpw_type' guard."
         (error "--target-exclude excludes every type in target selection pool"))
       available)))
 
+(defun nl-llm-quantize-plan-target-candidates
+    (options n-elements nonquant-bytes metadata-bytes tensors
+             pinned-bytes pinned-min-bytes)
+  "Select pre-scored TENSORS for b13726 target-size/BPW OPTIONS.
+Each tensor supplies :boost and a :candidates list with :type, :bytes, and
+binary32 :error. Fixed and pinned byte accounting follows
+`nl-llm-quantize-target-budget'; each variable candidate list is Pareto
+pruned before the multiplier auction. Return budget details, selected
+candidate plists, total bytes, and weighted error. Candidate scoring and GGUF
+model traversal remain caller responsibilities."
+  (unless (and (listp tensors)
+               (cl-every
+                (lambda (tensor)
+                  (and (numberp (plist-get tensor :boost))
+                       (> (plist-get tensor :boost) 0)
+                       (listp (plist-get tensor :candidates))
+                       (plist-get tensor :candidates)
+                       (cl-every (lambda (candidate)
+                                   (and (integerp (plist-get candidate :bytes))
+                                        (>= (plist-get candidate :bytes) 0)
+                                        (numberp (plist-get candidate :error))
+                                        (integerp (plist-get candidate :type))))
+                                 (plist-get tensor :candidates))))
+                tensors))
+    (error "Invalid pre-scored target tensors"))
+  (let* ((pruned
+          (mapcar (lambda (tensor)
+                    (cons tensor
+                          (nl-llm-quantize-simplify-pareto-candidates
+                           (plist-get tensor :candidates))))
+                  tensors))
+         (byte-rows (mapcar (lambda (entry)
+                              (mapcar (lambda (candidate)
+                                        (plist-get candidate :bytes))
+                                      (cdr entry)))
+                            pruned))
+         (budget-info (nl-llm-quantize-target-budget
+                       options n-elements nonquant-bytes metadata-bytes byte-rows
+                       pinned-bytes pinned-min-bytes))
+         (auction-tensors
+          (mapcar (lambda (entry)
+                    (list :boost (nl-llm-quantize--round-f32
+                                  (plist-get (car entry) :boost))
+                          :candidates
+                          (mapcar (lambda (candidate)
+                                    (list :bytes (plist-get candidate :bytes)
+                                          :error (nl-llm-quantize--round-f32
+                                                  (plist-get candidate :error))))
+                                  (cdr entry))))
+                  pruned))
+         (selected (nl-llm-quantize-target-auction
+                    auction-tensors (plist-get budget-info :budget-bytes)))
+         (selected-candidates nil)
+         (total-error (plist-get selected :cost)))
+    (cl-loop for entry in pruned
+             for index in (plist-get selected :choices)
+             for candidate = (nth index (cdr entry))
+             do (push candidate selected-candidates))
+    (setq selected-candidates (nreverse selected-candidates))
+    (list :budget budget-info
+          :choices (plist-get selected :choices)
+          :candidates selected-candidates
+          :variable-bytes (plist-get selected :bytes)
+          :total-bytes (+ (plist-get budget-info :fixed-bytes)
+                          (plist-get selected :bytes))
+          :cost total-error)))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
