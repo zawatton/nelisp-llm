@@ -364,14 +364,15 @@ that adapter.
   imatrix files, preserves the selected dataset and writes b13726
   `quantize.imatrix.*` provenance metadata. Its weighted Q4_0 case passes
   against b13726 on both runtimes. The in-process CLI dispatcher now connects
-  this path; full executable reporting remains open. The legacy imatrix reader
+  this path and returns the pinned build/timing report fields; exact native
+  stdout and runtime-dependent durations remain open. The legacy imatrix reader
   and legacy sum normalization are implemented. Legacy and modern entry
   merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
   with tensor sums, activations, counts, stats, datasets, chunk metadata, and
   probe arrays/scalars. GGUF model-level planning and conversion are now
   integrated; checkpoint save, load, and partial-cache resume are implemented
-  and covered below. Executable reporting remains open.
+  and covered below. Exact executable stdout and duration parity remain open.
 - DKL probe preparation now follows b13726 `prepare_imatrix`: substring
   include/exclude filtering, exact `ggml_type_name` mapping, target-required
   activation, and auto/estimated/measured behavior are exposed by
@@ -386,9 +387,13 @@ that adapter.
 - The target Lagrangian relaxation now chooses each tensor candidate from
   byte/error records for a multiplier, including boost scaling and the
   epsilon/smaller-byte tie rule. Its source-expression adapter passes 804
-  varied cases on Emacs and NeLisp; the multiplier search and remaining-budget
-  auction are still separate.
-- Runtime benchmarks and optimization on Emacs and NeLisp.
+  varied cases on Emacs and NeLisp. Multiplier search, under-budget upgrades,
+  over-budget reductions, and fallback choices are composed in the auction;
+  its b13726 adapter passes 504 cases on Emacs and NeLisp. The complete planner
+  and expert-down cap each pass another 500 and 504 cases respectively.
+- Encoder throughput is measured and reported in MiB/s above on both runtimes.
+  Further runtime optimization remains open; the current 24-type matrix at
+  100 blocks/type measured 0.05 MiB/s in Emacs and 0.01 MiB/s in NeLisp.
 
 The current fixture files total under 3 KB.
 
