@@ -793,7 +793,7 @@ auction; callers provide its selected candidates and byte budget."
 
 (defun nl-llm-quantize-simplify-pareto-candidates (candidates)
   "Return b13726's Pareto/convex-hull simplification of CANDIDATES.
-Each candidate plist has integer :bytes, binary32 :error, and integer :type.
+Each candidate plist has integer :bytes, binary64 :error, and integer :type.
 The result sorts by bytes/error/type, keeps the least-error item at each byte
 count, drops non-improving errors, then removes non-convex interior points."
   (unless (cl-every
@@ -905,7 +905,7 @@ selection pool, matching the early `target_bpw_type' guard."
              pinned-bytes pinned-min-bytes)
   "Select pre-scored TENSORS for b13726 target-size/BPW OPTIONS.
 Each tensor supplies :boost and a :candidates list with :type, :bytes, and
-binary32 :error. Fixed and pinned byte accounting follows
+binary64 :error. Fixed and pinned byte accounting follows
 `nl-llm-quantize-target-budget'; each variable candidate list is Pareto
 pruned before the multiplier auction. Return budget details, selected
 candidate plists, total bytes, and weighted error. Candidate scoring and GGUF
