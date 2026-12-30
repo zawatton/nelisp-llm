@@ -453,3 +453,8 @@ filters, and unmodified names on both runtimes.
 forms (`_scale`, `_scale_inv`, `qscale_weight`, and `.scale`). 542 source
 cases cover each suffix independently and randomized tensor-name sets on both
 runtimes.
+The first `ModelBase.prepare_tensors` FP8 gate now loads every `*.weight` dtype,
+checks the two float8 source dtypes, and raises the exact missing-scale error
+unless one of the four b13726 scale names exists. 520 source-executed cases
+pass on Emacs and NeLisp; the later NVFP4 and quantization-state stages remain
+separate work items.

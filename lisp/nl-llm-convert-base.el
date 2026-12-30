@@ -1509,6 +1509,20 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
                  (member scale-name tensor-names)))
              scale-names)))
 
+(defun nl-llm-convert-check-fp8-weight-scales (tensor-dtypes)
+  "Apply the initial b13726 `ModelBase.prepare_tensors' FP8 validation loop.
+TENSOR-DTYPES is an ordered list of (NAME . DTYPE-NAME) pairs."
+  (let ((tensor-names (make-hash-table :test 'equal)))
+    (dolist (pair tensor-dtypes) (puthash (car pair) t tensor-names))
+    (dolist (pair tensor-dtypes)
+      (let ((name (car pair)) (dtype (cdr pair)))
+        (when (and (string-suffix-p ".weight" name)
+                   (member dtype '("float8_e4m3fn" "float8_e5m2"))
+                   (not (nl-llm-convert-has-fp8-source-scale-p name tensor-names)))
+          (error "ValueError: Cannot convert FP8 weight %s: source weight scale is missing"
+                 (nl-llm-convert--python-repr name)))))
+    t))
+
 (defun nl-llm-convert--mmproj-find-param (hparams keys optional)
   "Apply b13726 `MmprojModel._find_param' to HPARAMS and KEYS."
   (unless (hash-table-p hparams)
