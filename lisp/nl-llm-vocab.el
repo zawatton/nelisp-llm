@@ -1645,23 +1645,15 @@ JAIS2 cascades whitespace; NO-CONTRACTIONS selects the bilge callback."
       (and (<= #x3040 c) (<= c #x30ff))))
 
 (defun nl-llm-vocab--flint-chunks (text)
-  "Split TEXT into Flint CJK runs and its o200k word callbacks."
-  (let ((i 0) (start 0) (n (length text)) out)
-    (while (< i n)
-      (if (nl-llm-vocab--flint-cjk-p (aref text i))
-          (progn
-            (when (< start i)
-              (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
-                                         (substring text start i) t t nil t)) out)))
-            (let ((end (1+ i)))
-              (while (and (< end n) (nl-llm-vocab--flint-cjk-p (aref text end)))
-                (setq end (1+ end)))
-              (push (substring text i end) out)
-              (setq i end start end)))
-        (setq i (1+ i))))
-    (when (< start n)
-      (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
-                                 (substring text start n) t t nil t)) out)))
+  "Apply Flint's num3, CJK, then word and whitespace regex passes to TEXT."
+  (let (out)
+    (dolist (piece (nl-llm-vocab--deepseek3-prefix-chunks text))
+      (if (cl-loop for c across piece always (nl-llm-unicode-digit-p c))
+          (push piece out)
+        (setq out
+              (nconc (nreverse (nl-llm-vocab--tekken-chunks
+                                piece t t nil t))
+                     out))))
     (nreverse out)))
 
 (defun nl-llm-vocab--kimi-k2-chunks (text)
@@ -2164,6 +2156,19 @@ The first Tiny Aya regex requires the decimal run to end at a word boundary."
                             (and (not kimi) (= (aref text i) ?/))))
               (setq i (1+ i)))
             (push (substring text start i) out))
+           ((and flint (nl-llm-unicode-control-p c)
+                 (not (nl-llm-unicode-space-p c)))
+            (let ((end (1+ i)))
+              (while (and (< end n)
+                          (nl-llm-unicode-control-p (aref text end))
+                          (not (nl-llm-unicode-space-p (aref text end))))
+                (setq end (1+ end)))
+              (if (and (> (- end i) 1) (< end n)
+                       (or (nl-llm-unicode-letter-p (aref text end))
+                           (nl-llm-unicode-mark-p (aref text end))))
+                  (setq i (1- end))
+                (setq i end))
+              (when (> i start) (push (substring text start i) out))))
            (t
             (let ((j i) (newline-end nil))
               (while (and (< j n) (nl-llm-unicode-space-p (aref text j)))
@@ -2175,10 +2180,7 @@ The first Tiny Aya regex requires the decimal run to end at a word boundary."
                 (when (> k i) (setq newline-end k)))
               (setq i
                     (or newline-end
-                        (if (and (> (- j i) 1) (< j n)
-                                 (not (and flint
-                                           (nl-llm-unicode-digit-p
-                                            (aref text j)))))
+                        (if (and (> (- j i) 1) (< j n))
                             (1- j) j)))
               (when (= i start) (setq i (1+ i)))
               (push (substring text start i) out))))))
