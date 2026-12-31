@@ -784,12 +784,11 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
         (let* ((start (nth 0 header))
              (header-end (nth 1 header))
              (recipient (nth 2 header))
-             (open (string-match (regexp-quote "<atem:function_calls>") text header-end))
-             (block-close (and open (string-match
-                                     (regexp-quote "</atem:function_calls>") text open))))
+             (open (string-search "<atem:function_calls>" text header-end))
+             (block-close (and open (string-search "</atem:function_calls>" text open))))
         (if (or (null open) (null block-close)
-                (not (string-match-p "\\`[ \t\r\n]*\\'"
-                                     (substring text header-end open))))
+                (not (string-empty-p
+                      (string-trim (substring text header-end open)))))
             (setq cursor (if (and partial open (null block-close))
                              (length text) (max header-end (or open header-end))))
           (let* ((block-open (+ open (length "<atem:function_calls>")))

@@ -545,7 +545,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "reference randomized schema grammar seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 16) (= count 400) (= mismatches 0))))
+    (and (= (length seeds) 16) (= count 435) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-harmony-schema-random-reference-pass-p ()
   "Compare varied Harmony XML parameter schemas with b13726 GBNF outputs."

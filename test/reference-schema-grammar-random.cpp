@@ -57,10 +57,12 @@ int main() {
     constexpr std::array<const char *, 6> types = {
         "string", "number", "integer", "boolean", "null", "array",
     };
-    for (uint32_t seed : seeds) {
+    for (size_t seed_index = 0; seed_index < seeds.size(); ++seed_index) {
+        const uint32_t seed = seeds[seed_index];
         std::mt19937 rng(seed);
-        for (int index = 0; index < 25; index++) {
-            const int shape = (index + static_cast<int>(rng() % 37)) % 37;
+        const int case_count = seed_index + 1 == seeds.size() ? 30 : 27;
+        for (int index = 0; index < case_count; index++) {
+            const int shape = (index + static_cast<int>(seed_index) * 27) % 49;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -230,6 +232,45 @@ int main() {
                     break;
                 case 35:
                     schema_text = "{\"type\":[\"object\",\"array\"],\"properties\":{\"name\":{\"type\":\"string\"}},\"items\":{\"type\":\"integer\"}}";
+                    break;
+                case 36:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]},{\"type\":\"array\",\"items\":{\"type\":\"string\"}}]}}";
+                    break;
+                case 37:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":3,\"items\":{\"oneOf\":[{\"enum\":[\"r\",\"b\"]},{\"type\":\"integer\",\"minimum\":-3,\"maximum\":5}]}}}}";
+                    break;
+                case 38:
+                    schema_text = "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"flag\":{\"type\":\"boolean\"}}}}}";
+                    break;
+                case 39:
+                    schema_text = "{\"oneOf\":[{\"type\":\"array\",\"items\":{\"anyOf\":[{\"const\":\"x\"},{\"const\":\"y\"}]}},{\"type\":\"object\",\"properties\":{\"v\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}}}]}";
+                    break;
+                case 40:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"allOf\":[{\"type\":\"integer\",\"minimum\":-4,\"maximum\":12},{\"type\":\"integer\",\"minimum\":-1,\"maximum\":8}]}}";
+                    break;
+                case 41:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"choice\":{\"oneOf\":[{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2}},{\"type\":\"string\",\"format\":\"date\"}]}}}}";
+                    break;
+                case 42:
+                    schema_text = "{\"type\":\"array\",\"minItems\":1,\"items\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"}}}},{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}]}}";
+                    break;
+                case 43:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"payload\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Node\"}}},\"$defs\":{\"Node\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"}}},{\"type\":\"array\",\"items\":{\"type\":\"string\"}}]}}}";
+                    break;
+                case 44:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Choices\"},\"$defs\":{\"Choices\":{\"oneOf\":[{\"const\":\"choice" + std::to_string(value) + "\"},{\"type\":\"object\",\"properties\":{\"tag\":{\"enum\":[\"a\",\"b\"]}}}]}}}";
+                    break;
+                case 45:
+                    schema_text = "{\"type\":\"object\",\"additionalProperties\":{\"oneOf\":[{\"type\":\"array\",\"items\":{\"type\":[\"string\",\"integer\"]}},{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\",\"minimum\":-2,\"maximum\":2}}}]}}";
+                    break;
+                case 46:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}}},{\"type\":\"object\",\"properties\":{\"b\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}]}}";
+                    break;
+                case 47:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"matrix\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":2,\"items\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}}}}}";
+                    break;
+                case 48:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"v\":{\"type\":\"array\",\"items\":{\"const\":\"x\"}}}},{\"type\":\"object\",\"properties\":{\"v\":{\"type\":\"array\",\"items\":{\"type\":\"boolean\"}}}}]}}";
                     break;
                 default:
                     schema_text = "{\"allOf\":[{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"string\"}}},false]}";
