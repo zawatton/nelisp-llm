@@ -88,7 +88,7 @@ print(f"TOTAL cases={totals[0]} emacs_ids={totals[1]} "
       f"nelisp_ids={totals[4]} nelisp_unparse={totals[5]} "
       f"nelisp_plain={totals[6]} skips={len(skips)} failures={len(failures)}")
 for skip in skips:
-    print("SKIP " + " ".join(skip))
+    print("SKIP " + " ".join(map(str, skip)))
 for failure in failures[:12]:
     print("FAIL " + repr(failure))
 sys.exit(bool(failures))

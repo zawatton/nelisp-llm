@@ -1916,9 +1916,47 @@ JAIS2 cascades whitespace; NO-CONTRACTIONS selects the bilge callback."
        (not (nl-llm-unicode-letter-p c))
        (not (nl-llm-unicode-digit-p c))))
 
+(defun nl-llm-vocab--raon-nfc (text)
+  "Normalize TEXT with the b13726 Hangul NFC composition rules."
+  (let ((i 0) (n (length text)) (base #xf0000) parts protected)
+    ;; Emacs versions used by both runtimes compose some non-L/V Hangul
+    ;; jamo pairs.  Protect unmatched jamo while using its NFC tables for the
+    ;; rest, and perform the algorithmic Hangul L+V(+T) composition here.
+    (while (string-match-p (regexp-quote (char-to-string base)) text)
+      (setq base (+ base #x100)))
+    (while (< i n)
+      (let ((c (aref text i)))
+        (if (and (<= #x1100 c) (< c #x1113) (< (1+ i) n)
+                 (<= #x1161 (aref text (1+ i))) (< (aref text (1+ i)) #x1176))
+            (let* ((v (aref text (1+ i)))
+                   (syllable (+ #xac00 (* (+ (* (- c #x1100) 21)
+                                               (- v #x1161)) 28)))
+                   (end (+ i 2)))
+              (when (and (< end n) (<= #x11a8 (aref text end))
+                         (< (aref text end) #x11c3))
+                (setq syllable (+ syllable (- (aref text end) #x11a7))
+                      end (1+ end)))
+              (push (char-to-string syllable) parts)
+              (setq i end))
+          (if (or (and (<= #x1100 c) (< c #x1113))
+                  (and (<= #x1161 c) (< c #x1176))
+                  (and (<= #x11a8 c) (< c #x11c3)))
+              (let ((sentinel (+ base (length protected))))
+                (push (cons sentinel c) protected)
+                (push (char-to-string sentinel) parts))
+            (push (char-to-string c) parts))
+          (setq i (1+ i)))))
+    (let* ((normalized (ucs-normalize-NFC-string
+                        (apply #'concat (nreverse parts))))
+           (chars (string-to-list normalized)))
+      (when protected
+        (setq chars
+              (mapcar (lambda (c) (or (cdr (assq c protected)) c)) chars)))
+      (apply #'string chars))))
+
 (defun nl-llm-vocab--raon-chunks (text)
   "Split NFC-normalized TEXT with b13726 Raon pre-tokenizer callbacks."
-  (setq text (ucs-normalize-NFC-string text))
+  (setq text (nl-llm-vocab--raon-nfc text))
   (let ((i 0) (n (length text)) out)
     (while (< i n)
       (let* ((c (aref text i))
