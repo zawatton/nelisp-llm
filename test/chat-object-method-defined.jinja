@@ -1,1 +1,1 @@
-{{ messages[0].content.keys is defined }}|{{ messages[0].content.keys is callable }}|{{ messages[0].content["keys"] }}|{{ messages[0].content.keys()|join(",") }}
+{{ messages[0].content.keys is defined }}|{{ messages[0].content.keys is callable }}|{{ messages[0].content["keys"] }}|{{ messages[0].content.keys()|join(",") }}|{{ namespace(x=1).keys is defined }}|{{ namespace(keys=7).keys }}|{{ namespace(x=1).items is defined }}
