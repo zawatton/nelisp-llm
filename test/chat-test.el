@@ -225,6 +225,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "select-odd" "reject-odd" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
                   "reverse" "first" "last" "scalar-methods" "undefined-methods"
+                  "method-get-keywords"
                   "method-string-builtins"
                   "first-empty" "last-empty" "not-defined"
                   "comment-whitespace" "global-defined"
@@ -271,6 +272,9 @@ Preserve an omitted tools field as undefined, as the reference does."
                        ((equal case "for-filter-not-in")
                         '(("data" . (("a" . 1) ("b" . 2) ("c" . 3)))
                           ("excluded" . ["b"])))
+                       ((equal case "method-get-keywords")
+                        '(("messages" . [(("role" . "user")
+                                          ("content" . (("x" . 1))))])))
                        ((equal case "mapping-conditional")
                         '(("enabled" . t)))
                        ((equal case "set-unpack")
@@ -511,7 +515,7 @@ Preserve an omitted tools field as undefined, as the reference does."
     (with-temp-buffer
       (insert-file-contents
        "test/fixtures/chat-kwargs-preserve-true.expected")
-      (buffer-string)))
+      (buffer-string))))
   (nl-llm-chat-test-check
    "non-Boolean preserve_reasoning and empty effort derive no fields"
    (equal

@@ -302,7 +302,8 @@ whitespace text; string-filter arguments for split, casing, replace counts,
 slicing, format, `chars`, and prefix/suffix methods; sequences; mappings with
 member access, `list`, `keys`, `items`, `values`, and `dictsort` with mixed-case
 keys, key/value ordering, and reverse options in method and filter forms;
-mapping `get` also exercises present and absent keys in method and filter forms;
+mapping `get` also exercises present and absent keys in method and filter
+forms, plus the method's ignored keyword default and unknown keyword behavior;
 records with attribute sort/min/max and join options; stepped slices; macros;
 caller closures; mixed-type equality; float boundaries; int64 arithmetic;
 undefined values; range argument arity and Boolean/float coercions; and
