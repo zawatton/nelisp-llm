@@ -3207,8 +3207,12 @@ CONTEXT may contain :type, :gqa-count, :expert-count, :ffn-down-index, and
         (down-index (or (plist-get context :ffn-down-index) 0))
         (down-count (or (plist-get context :ffn-down-count) 0)))
     (lambda (default _tensor-name category)
-      (nl-llm-quantize-iq1-iq2-mix-adjustment
-       (or type default) category gqa experts down-index down-count))))
+      (let ((adjusted
+             (nl-llm-quantize-iq1-iq2-mix-adjustment
+              (or type default) category gqa experts down-index down-count)))
+        (if (and type (eq adjusted type) (not (eq type default)))
+            default
+          adjusted)))))
 
 (defun nl-llm-quantize-token-embedding-adjustment (type ftype &optional token-type)
   "Return b13726 token-embedding type for candidate TYPE and FTYPE.
@@ -3891,13 +3895,39 @@ type, tensor name, and category when automatic mix adjustment is enabled."
            (or (eq category 'output)
                (and (eq category 'token_embd) tied-embeddings)))
       output-type)
+     ((and (eq category 'token_embd) ftype
+           (string= (upcase (if (symbolp ftype)
+                                (symbol-name ftype) ftype))
+                    "MXFP4_MOE"))
+      (if (nl-llm-quantize-tensor-expert-p tensor-name) 'mxfp4 'q8_0))
      (t
       (let* ((quantized (memq default-type nl-llm-quantize--quantized-types))
              (chosen (cond
                       ((and quantized manual) manual)
                       ((and quantized (not (plist-get options :pure)) effective-mix)
                        (funcall effective-mix default-type tensor-name category))
-                      (t default-type))))
+                      (t default-type)))
+             (chosen
+              (if (and quantized
+                       (eq category 'token_embd) tied-embeddings)
+                  (let ((ftype-name
+                         (upcase (if (symbolp ftype)
+                                     (symbol-name ftype) (or ftype "")))))
+                    (cond
+                   ((string= ftype-name "MXFP4_MOE") 'q8_0)
+                   ((or (plist-get mix-context :falcon)
+                        (and columns
+                             (/= (% columns
+                                    (plist-get (nl-llm-ggml-type chosen) :block))
+                                 0)))
+                    'q8_0)
+                   ((member ftype-name
+                            '("IQ2_XXS" "IQ2_XS" "IQ3_XXS" "IQ1_S"
+                              "IQ2_S" "IQ2_M" "IQ1_M"))
+                    'q5_K)
+                   ((not (eq chosen 'q8_0)) 'q6_K)
+                   (t chosen)))
+                chosen)))
         (if (and quantized columns)
             (nl-llm-quantize-compatible-type-for chosen columns)
           chosen))))))
@@ -4857,9 +4887,15 @@ DIRECTORY may have `:source-split-count' and tensors tagged with
                 :has-imatrix (and (hash-table-p imatrices)
                                   (> (hash-table-count imatrices) 0))
                 :model (nl-llm-quantize--gguf-get metadata "general.name")
-                :tied-embeddings (and prefix
-                                      (nl-llm-quantize--gguf-get
-                                       metadata (concat prefix "tie_word_embeddings")))))
+                :tied-embeddings
+                (or (and prefix
+                         (nl-llm-quantize--gguf-get
+                          metadata (concat prefix "tie_word_embeddings")))
+                    (not (cl-find "output.weight"
+                                  (plist-get directory :tensors)
+                                  :key (lambda (tensor)
+                                         (plist-get tensor :name))
+                                  :test #'string=)))))
          (key nil))
     (unless architecture (error "GGUF model lacks general.architecture"))
     (while derived
@@ -4975,6 +5011,49 @@ table. Parsed entries are normalized using b13726's legacy or modern rules."
                   (list :type 4 :value chunk-count)) result))
     (nreverse result)))
 
+(defun nl-llm-quantize--gguf-weight-layer (name)
+  "Return the b13726 weight-map layer key for tensor NAME.
+Non-layer tensors sort at -1; `blk.N.' names sort by numeric layer."
+  (if (and (stringp name)
+           (string-match "\\`blk\\.\\([0-9]+\\)\\." name))
+      (string-to-number (match-string 1 name))
+    -1))
+
+(defun nl-llm-quantize--gguf-weight-order (tensors &optional keep-split)
+  "Return TENSORS in b13726 weight-map order, or source order for KEEP-SPLIT."
+  (sort (copy-sequence tensors)
+        (if keep-split
+            (lambda (left right)
+              (let ((left-shard (or (plist-get left :source-shard) 0))
+                    (right-shard (or (plist-get right :source-shard) 0))
+                    (left-offset (or (plist-get left :offset) 0))
+                    (right-offset (or (plist-get right :offset) 0)))
+                (if (= left-shard right-shard)
+                    (< left-offset right-offset)
+                  (< left-shard right-shard))))
+          (lambda (left right)
+            (let ((left-layer
+                   (nl-llm-quantize--gguf-weight-layer
+                    (plist-get left :name)))
+                  (right-layer
+                   (nl-llm-quantize--gguf-weight-layer
+                    (plist-get right :name))))
+              (if (= left-layer right-layer)
+                  (string< (plist-get left :name) (plist-get right :name))
+                (< left-layer right-layer)))))))
+
+(defun nl-llm-quantize--tensor-requires-imatrix-p (name type ftype)
+  "Return whether b13726 requires an imatrix for tensor NAME and TYPE.
+The file quantizer adds IQ3_XXS, IQ2_S, and IQ1_M to GGML's low-level rule,
+and requires Q2_K only for the Q2_K_S ftype.  It exempts embeddings and output."
+  (and (not (memq (nl-llm-quantize-tensor-category name)
+                  '(token_embd output)))
+       (or (memq type '(iq3_xxs iq2_xxs iq2_xs iq2_s iq1_m iq1_s))
+           (and (eq type 'q2_K)
+                (string= (upcase (if (symbolp ftype)
+                                     (symbol-name ftype) (or ftype "")))
+                         "Q2_K_S")))))
+
 (defun nl-llm-quantize-convert-gguf-file
     (directory output ftype &optional overrides options imatrices mapped)
   "Quantize DIRECTORY into OUTPUT using b13726 FTYPE and resolver options.
@@ -4986,7 +5065,22 @@ expert (dimensions 2 and 3), reused across that expert's rows as in b13726
 The function selects a type for each tensor, converts changed tensors row by
 row, writes GGUF output, sets general.file_type, and returns its parsed
 directory with :resolved-types attached."
-  (let* ((ftype-info
+  (let* ((directory
+          (let ((copy (copy-sequence directory)))
+            (plist-put
+             copy :tensors
+             (mapcar
+              (lambda (tensor)
+                (let ((tensor-copy (copy-sequence tensor)))
+                  (plist-put
+                   tensor-copy :dimensions
+                   (append (plist-get tensor :dimensions)
+                           (make-list
+                            (- 4 (length (plist-get tensor :dimensions))) 1)))))
+              (nl-llm-quantize--gguf-weight-order
+               (plist-get directory :tensors)
+               (plist-get options :keep-split))))))
+         (ftype-info
           (nl-llm-quantize-parse-ftype
            (if (symbolp ftype) (symbol-name ftype) ftype)))
          (default-type (plist-get ftype-info :base-type))
@@ -5030,7 +5124,8 @@ directory with :resolved-types attached."
                      (plist-get tensor :name) (length dimensions)
                      (plist-get context :architecture)
                      (plist-get options :only-copy)
-                     (plist-get options :quantize-output)
+                    (if (plist-member options :quantize-output)
+                        (plist-get options :quantize-output) t)
                      (or (plist-get options :position-embedding-name)
                          (plist-get context :position-embedding-name))
                      (or (plist-get options :token-types-name)
@@ -5064,7 +5159,8 @@ directory with :resolved-types attached."
                    name (length (plist-get tensor :dimensions))
                    (plist-get context :architecture)
                    (plist-get options :only-copy)
-                   (plist-get options :quantize-output)
+                   (if (plist-member options :quantize-output)
+                       (plist-get options :quantize-output) t)
                    (or (plist-get options :position-embedding-name)
                        (plist-get context :position-embedding-name))
                    (or (plist-get options :token-types-name)
@@ -5075,6 +5171,17 @@ directory with :resolved-types attached."
                        type (car (plist-get tensor :dimensions))))
             (error "Target plan selected incompatible type %s for %s"
                    type name)))))
+    (unless imatrices
+      (cl-loop for tensor in (plist-get directory :tensors)
+               for choice in resolved
+               for source-type = (plist-get tensor :type)
+               for target-type = (plist-get choice :type)
+               when (and (not (eq source-type target-type))
+                         (nl-llm-quantize--tensor-requires-imatrix-p
+                          (plist-get tensor :name) target-type
+                          (plist-get ftype-info :name)))
+               do (error "This quantization requires an importance matrix: %s (%s)"
+                         (plist-get tensor :name) target-type)))
     (cl-loop for tensor in (plist-get directory :tensors)
              for choice in resolved
              for name = (plist-get tensor :name)
@@ -5138,17 +5245,28 @@ directory with :resolved-types attached."
             (cl-remove-if
              (lambda (entry)
                (member (car entry)
-                       '("general.file_type" "quantize.imatrix.file"
+                       '("general.file_type" "general.quantization_version"
+                         "quantize.imatrix.file"
                          "quantize.imatrix.dataset" "quantize.imatrix.entries_count"
                          "quantize.imatrix.chunks_count" "split.no"
                          "split.count" "split.tensors.count")))
              (or (plist-get options :metadata-overrides) nil)))
            (metadata-overrides
-            (append metadata-overrides
-                    (nl-llm-quantize--imatrix-metadata-overrides
-                     imatrix-info imatrix-path imatrix-weights)
-                    (list (cons "general.file_type"
-                                (list :type 4 :value (plist-get ftype-info :id))))))
+            (append
+             (list (cons "general.quantization_version"
+                         (list :type 4 :value 2))
+                   (cons "general.file_type"
+                         (list :type 4 :value (plist-get ftype-info :id))))
+             metadata-overrides
+             (nl-llm-quantize--imatrix-metadata-overrides
+              imatrix-info imatrix-path imatrix-weights)))
+           (write-directory
+            (let ((copy (copy-sequence directory)))
+              (plist-put
+               copy :metadata
+               (cl-remove-if
+                (lambda (entry) (assoc (car entry) metadata-overrides))
+                (plist-get directory :metadata)))))
            (replacements (nreverse replacements))
            (result
             (if (plist-get options :dry-run)
@@ -5169,9 +5287,9 @@ directory with :resolved-types attached."
                       :metadata-overrides metadata-overrides)
               (if (plist-get options :keep-split)
                   (nl-llm-quantize--write-gguf-split-output
-                   directory output replacements metadata-overrides)
+                   write-directory output replacements metadata-overrides)
                 (nl-llm-quantize-write-gguf
-                 directory output replacements metadata-overrides)))))
+                 write-directory output replacements metadata-overrides)))))
       (plist-put result :resolved-types resolved))))
 
 (defun nl-llm-quantize-prune-gguf-directory (directory prune-layers)

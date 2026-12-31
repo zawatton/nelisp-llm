@@ -3600,12 +3600,9 @@ block variance SIGMA2."
              (quantized (make-vector 32 0))
              (sigma2 (nl-llm-ggml--iq4-sigma2 floats src 32))
              (scale (nl-llm-ggml--iq4-xs-fit-group
-                     floats src mid values imatrix sigma2
-                     (if imatrix 7 -1)))
-             (inverse (if imatrix
-                          (if (= scale 0.0) 0.0
-                            (nl-llm-ggml--round-f32 (/ 1.0 scale)))
-                        (nl-llm-ggml--iq4-initial-inverse floats src))))
+                     floats src mid values imatrix sigma2 7))
+             (inverse (if (= scale 0.0) 0.0
+                        (nl-llm-ggml--round-f32 (/ 1.0 scale)))))
         (dotimes (j 32)
           (let* ((scaled (nl-llm-ggml--round-f32
                           (* inverse (aref floats (+ src j)))))

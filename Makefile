@@ -621,195 +621,199 @@ test-token-table: lisp-elc build/qwen-token-table.eld
 test-student-soft: lisp-elc
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/student-soft-test.el
 
+LLAMA_REF ?= /tmp/llama-ref
+
 .PHONY: test-quant test-quant-nelisp
 test-quant:
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-cli-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-state-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-cli-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-state-reference.py
 	python3 test/quantize-state-hash-reference.py
 	python3 test/quantize-model-id-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-model-metadata-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-model-metadata-reference.py
 	python3 test/quantize-state-cache-reference.py
 	python3 test/quantize-state-path-reference.py
 	python3 test/quantize-prune-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-options-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-type-file-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-options-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-budget-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-relaxation-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-auction-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-dense-ffn-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-dense-fill-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-pool-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-plan-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-boost-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-probe-scales-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-mse-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-quality-score-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-scores-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-sampling-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-gguf-sampling-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-compat-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-kappa-squash-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-options-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-tensor-type-file-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-options-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-budget-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-relaxation-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-auction-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-dense-ffn-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-dense-fill-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-pool-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-plan-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-boost-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-probe-scales-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-mse-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-quality-score-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-candidate-scores-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-sampling-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-gguf-sampling-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-candidate-compat-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-kappa-squash-reference.py
 	python3 test/quant-target-f32math-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-kappa-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-expert-down-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-pareto-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-probe-planning-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-fallback-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-pins-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-use-more-bits-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-category-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-layer-info-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-unused-kv-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-k-m-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-k-m-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-k-s-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-m-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-l-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-k-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-iq2-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-raon1-mini-floor-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-attention-output-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-architecture-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-allows-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-token-embedding-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-output-tensor-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-mxfp4-moe-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xs-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xxs-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-s-m-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq4-nl-xs-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-kappa-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-expert-down-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-pareto-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-probe-planning-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-type-fallback-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-type-pins-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-use-more-bits-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-tensor-category-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-layer-info-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-unused-kv-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-k-m-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q5-k-m-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-k-s-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q3-k-m-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q3-k-l-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q2-k-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-iq2-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-raon1-mini-floor-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-attention-output-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-architecture-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-tensor-allows-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-token-embedding-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-output-tensor-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-mxfp4-moe-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-q5-0-imatrix-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-xs-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-xxs-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-s-m-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq4-nl-xs-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-reference-fixtures.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile \
 	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el tools/quantize.el
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-random-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-edge-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-random-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-edge-reference.py
 	python3 test/quant-int8-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-f16-encode-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-bf16-encode-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-f16-encode-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-bf16-encode-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-encode-reference.py
 	python3 test/quant-encode-random-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-ignored-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-requires-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq4-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-s-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xxs-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xxs-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-s-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-s-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-zero-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-zero-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-uniform-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-0-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-1-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-0-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-1-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q6-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-legacy-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-modern-merge-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-statistics-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-gguf-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-gguf-directory-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-ignored-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-requires-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq4-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-s-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-xxs-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xxs-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xs-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-s-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-s-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-m-zero-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-m-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xs-zero-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xs-uniform-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-0-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-1-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q5-0-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q5-1-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q2-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q3-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q5-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q6-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-legacy-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-modern-merge-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-statistics-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-gguf-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-gguf-directory-reference.py
+	LLAMA_REF=$(LLAMA_REF) QUANT_WHOLE_SEED=923441 QUANT_WHOLE_RUNTIME=emacs python3 test/quant-gguf-whole-file-reference.py
 	python3 test/quantize-parser-benchmark.py
 	$(EMACS) -Q --batch -L lisp -l test/quant-test.el
 
 test-quant-nelisp:
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-cli-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-state-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-cli-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-state-reference.py
 	python3 test/quantize-state-hash-reference.py
 	python3 test/quantize-model-id-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-model-metadata-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-model-metadata-reference.py
 	python3 test/quantize-state-cache-reference.py
 	python3 test/quantize-state-path-reference.py
 	python3 test/quantize-prune-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quantize-options-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-type-file-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-options-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-budget-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-relaxation-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-auction-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-dense-ffn-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-dense-fill-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-pool-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-plan-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-boost-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-probe-scales-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-mse-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-quality-score-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-scores-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-sampling-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-gguf-sampling-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-compat-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-kappa-squash-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quantize-options-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-tensor-type-file-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-options-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-budget-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-relaxation-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-auction-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-dense-ffn-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-dense-fill-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-pool-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-plan-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-boost-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-probe-scales-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-mse-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-quality-score-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-candidate-scores-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-sampling-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-gguf-sampling-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-candidate-compat-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-kappa-squash-reference.py
 	python3 test/quant-target-f32math-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-kappa-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-expert-down-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-pareto-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-probe-planning-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-fallback-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-pins-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-use-more-bits-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-category-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-layer-info-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-unused-kv-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-k-m-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-k-m-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-k-s-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-m-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-l-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-k-layer-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-iq2-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-raon1-mini-floor-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-attention-output-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-architecture-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-allows-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-token-embedding-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-output-tensor-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-mxfp4-moe-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xs-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xxs-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-s-m-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq4-nl-xs-mix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-kappa-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-expert-down-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-target-pareto-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-probe-planning-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-type-fallback-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-type-pins-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-use-more-bits-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-tensor-category-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-layer-info-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-unused-kv-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-k-m-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q5-k-m-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-k-s-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q3-k-m-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q3-k-l-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q2-k-layer-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-iq2-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-raon1-mini-floor-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-attention-output-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-architecture-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-tensor-allows-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-token-embedding-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-output-tensor-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-mxfp4-moe-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-q5-0-imatrix-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-xs-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-xxs-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-s-m-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq4-nl-xs-mix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-reference-fixtures.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile \
 	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el tools/quantize.el
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-random-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-edge-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-random-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-edge-reference.py
 	python3 test/quant-int8-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-f16-encode-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-bf16-encode-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-f16-encode-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-bf16-encode-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-encode-reference.py
 	python3 test/quant-encode-random-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-ignored-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-requires-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq4-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-s-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xxs-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xxs-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-s-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-s-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-zero-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-zero-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-uniform-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-0-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-1-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-0-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-1-imatrix-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-legacy-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-modern-merge-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-statistics-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-imatrix-gguf-reference.py
-	LLAMA_REF=/tmp/llama-ref python3 test/quant-gguf-directory-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-ignored-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-requires-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq4-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-s-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq3-xxs-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xxs-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xs-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-s-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-s-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-m-zero-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq1-m-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xs-zero-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-iq2-xs-uniform-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-0-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q4-1-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q5-0-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-q5-1-imatrix-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-legacy-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-modern-merge-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-statistics-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-imatrix-gguf-reference.py
+	LLAMA_REF=$(LLAMA_REF) python3 test/quant-gguf-directory-reference.py
+	LLAMA_REF=$(LLAMA_REF) QUANT_WHOLE_SEED=923442 QUANT_WHOLE_RUNTIME=nelisp python3 test/quant-gguf-whole-file-reference.py
 	python3 test/quantize-parser-benchmark.py
 	$(NELISP) -Q --batch -L lisp -l test/quant-test.el
 

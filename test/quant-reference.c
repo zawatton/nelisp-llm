@@ -76,6 +76,7 @@ int main(int argc, char **argv) {
     int q8k_encode = encode && type == GGML_TYPE_Q8_K;
     int q8k_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q8_K;
     int iq1m_encode = encode && type == GGML_TYPE_IQ1_M;
+    int iq4nl_encode = encode && type == GGML_TYPE_IQ4_NL;
     int iq1m_encode_imatrix = encode_imatrix && type == GGML_TYPE_IQ1_M;
     int iq4nl_encode_imatrix = encode_imatrix && type == GGML_TYPE_IQ4_NL;
     int iq4xs_encode_imatrix = encode_imatrix && type == GGML_TYPE_IQ4_XS;
@@ -126,6 +127,7 @@ int main(int argc, char **argv) {
             free(weights);
         }
         else if (iq1m_encode) quantize_iq1_m(src, dst, 1, n, NULL);
+        else if (iq4nl_encode) quantize_iq4_nl(src, dst, 1, n, NULL);
         else if (q8k_encode) quantize_row_q8_K_ref(src, dst, n);
         else traits->from_float_ref(src, dst, n);
         if (fwrite(dst, 1, bytes, stdout) != bytes) return 5;
