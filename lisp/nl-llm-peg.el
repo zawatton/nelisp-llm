@@ -539,6 +539,10 @@ Return the rule name."
           (push kv-name nl-llm-peg--grammar-seen)
           (push (cons kv-name (cons :raw kv-expression))
                 nl-llm-peg--grammar-definitions))
+        ;; JSON Schema allOf can contribute the same property more than once.
+        ;; b13726 keeps both property positions but resolves each required rule
+        ;; name through the last definition for that key.
+        (setq key-rules (cl-remove key key-rules :key #'car :test #'equal))
         (push (cons key kv-name) key-rules)
         ))
     (setq key-rules (nreverse key-rules))
@@ -1272,6 +1276,13 @@ Return the rule name."
                                     (plist-put (copy-sequence schema) :type item))
                                   type-list)))))
               (all-of (plist-get schema :allOf))
+              (numeric-all-of
+               (and (listp all-of)
+                    (cl-remove-if
+                     (lambda (part)
+                       (or (plist-member part :anyOf)
+                           (plist-member part :oneOf)))
+                     all-of)))
               (single-all-of (and (listp all-of) (= (length all-of) 1)))
               (all-of-objects
                (and (listp all-of)
@@ -1332,18 +1343,20 @@ Return the rule name."
                                        (lambda (a b) (string< (car a) (car b))))))))
               (all-of-integers
                (and (listp all-of) (> (length all-of) 1)
+                    numeric-all-of
                     (cl-every
                      (lambda (part)
                        (member (plist-get part :type) '("integer" "number")))
-                     all-of)
+                     numeric-all-of)
                     (cl-some (lambda (part)
                                (equal (plist-get part :type) "integer"))
-                             all-of)))
+                             numeric-all-of)))
               (all-of-numbers
                (and (listp all-of) (> (length all-of) 1)
+                    numeric-all-of
                     (cl-every (lambda (part)
                                 (equal (plist-get part :type) "number"))
-                              all-of)))
+                              numeric-all-of)))
               (merged-integer-minimum
                (when all-of-integers
                  (let ((minimum -9223372036854775808))
@@ -1512,7 +1525,6 @@ Return the rule name."
                 (all-of-objects
                  (let ((nl-llm-peg--grammar-seen nil)
                        (nl-llm-peg--grammar-definitions nil)
-                       (nl-llm-peg--grammar-ref-active nil)
                        (index 0))
                    (dolist (part all-of)
                      (nl-llm-peg--grammar-expression

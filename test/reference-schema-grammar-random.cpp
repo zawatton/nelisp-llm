@@ -62,7 +62,7 @@ int main() {
         std::mt19937 rng(seed);
         const int case_count = 20;
         for (int index = 0; index < case_count; index++) {
-            const int shape = (index + static_cast<int>(seed_index) * case_count) % 75;
+            const int shape = (index + static_cast<int>(seed_index) * case_count) % 85;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -349,6 +349,36 @@ int main() {
                     break;
                 case 74:
                     schema_text = "{\"type\":\"string\",\"pattern\":\"^(ab){2,3}$\"}";
+                    break;
+                case 75:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Node\"},\"$defs\":{\"Node\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"children\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Node\"}}}},{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"}}}]}}}";
+                    break;
+                case 76:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"values\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},{\"type\":\"object\",\"properties\":{\"ref\":{\"$ref\":\"#/$defs/Leaf\"}}}]}}},\"$defs\":{\"Leaf\":{\"oneOf\":[{\"const\":\"x\"},{\"type\":\"null\"}]}}}";
+                    break;
+                case 77:
+                    schema_text = "{\"allOf\":[{\"type\":\"object\",\"required\":[\"items\"],\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}}},{\"type\":\"object\",\"additionalProperties\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"array\",\"items\":{\"type\":\"boolean\"}}]}}]}";
+                    break;
+                case 78:
+                    schema_text = "{\"anyOf\":[{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"object\",\"properties\":{\"nested\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}}}]}},{\"type\":\"null\"}]}";
+                    break;
+                case 79:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"allOf\":[{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},{\"type\":\"integer\",\"minimum\":-5}]}}";
+                    break;
+                case 80:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"codes\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Code\"}}},\"$defs\":{\"Code\":{\"allOf\":[{\"type\":\"string\",\"pattern\":\"^[a-z]{1,3}$\"},{\"type\":\"string\",\"minLength\":1}]}}}";
+                    break;
+                case 81:
+                    schema_text = "{\"type\":[\"object\",\"array\"],\"properties\":{\"x\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"array\",\"items\":{\"type\":\"string\"}}]}},\"items\":{\"oneOf\":[{\"type\":\"null\"},{\"type\":\"object\",\"properties\":{\"y\":{\"type\":\"boolean\"}}}]}}";
+                    break;
+                case 82:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"head\":{\"$ref\":\"#/$defs/Node\"}},\"additionalProperties\":{\"$ref\":\"#/$defs/Node\"},\"$defs\":{\"Node\":{\"anyOf\":[{\"type\":\"null\"},{\"type\":\"object\",\"properties\":{\"next\":{\"$ref\":\"#/$defs/Node\"},\"value\":{\"type\":\"integer\"}}}]}}}";
+                    break;
+                case 83:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"v\":{\"type\":\"string\"}}},false]}}";
+                    break;
+                case 84:
+                    schema_text = "{\"allOf\":[{\"type\":\"object\",\"properties\":{\"item\":{\"$ref\":\"#/$defs/A\"}}},{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}}}],\"$defs\":{\"A\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"string\"}}}}}";
                     break;
                 default:
                     schema_text = "{\"allOf\":[{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"string\"}}},false]}";
