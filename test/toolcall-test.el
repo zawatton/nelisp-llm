@@ -1154,9 +1154,12 @@
          '(:known 1 :other :false)
          '(:type "object" :properties (:known (:type "integer"))
            :additionalProperties t)))
-      (nl-llm-toolcall-test-check "empty schema properties still reject extra keys"
+      (nl-llm-toolcall-test-check "schema objects allow extras by default"
+        (nl-llm-toolcall--schema-valid-p
+         '(:other 1) '(:type "object" :properties nil)))
+      (nl-llm-toolcall-test-check "schema objects reject extras when explicitly closed"
         (not (nl-llm-toolcall--schema-valid-p
-              '(:other 1) '(:type "object" :properties nil))))
+              '(:other 1) '(:type "object" :properties nil :additionalProperties :false))))
       (nl-llm-toolcall-test-check "schema validates array items and length bounds"
         (and (nl-llm-toolcall--schema-valid-p
               '("a" "b") '(:type "array" :items (:type "string") :minItems 2 :maxItems 3))
@@ -3936,17 +3939,19 @@
            (text "<|start|> assistant<|channel|> analysis<|message|>Think<|end|><|start|> assistant<|channel|> final<|message|>Hi<|end|>")
            (plain (nl-llm-toolcall-parse llm-jp text nil))
            (tool (nl-llm-toolcall-parse
-                  llm-jp "<|start|> assistant to=functions.special_function<|channel|> analysis<|message|>{\"arg1\":1}<|end|>" nil)))
+                  llm-jp "<|start|> assistant to=functions.special_function<|channel|> analysis<|message|>{\"arg1\":1}" nil)))
       (nl-llm-toolcall-test-check "LLM-jp Harmony space-after-token reasoning and calls"
         (and (eq 'llm-jp-harmony (nl-llm-toolcall-parser-format llm-jp))
              (equal "Think" (plist-get plain :reasoning))
              (equal "Hi" (plist-get plain :content))
              (equal "special_function" (plist-get (car (plist-get tool :tool-calls)) :name))
              (equal '(:arg1 1) (plist-get (car (plist-get tool :tool-calls)) :arguments)))))
-    (let ((llm-jp (nl-llm-toolcall-parser "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
-                                           '(:tools ((:name "special_function") (:name "search")
-                                                     (:name "odd name") (:name "東京"))
-                                             :parallel-tool-calls t)))
+    (let* ((schema '(:type "object" :properties (:arg1 (:type "integer"))
+                     :required ("arg1")))
+           (tool-names '("special_function" "search" "odd name" "東京"))
+           (tools (mapcar (lambda (name) (list :name name :parameters schema)) tool-names))
+           (llm-jp (nl-llm-toolcall-parser "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
+                                           (list :tools tools :parallel-tool-calls t)))
           (count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-llm-jp-harmony.tsv")
@@ -3955,7 +3960,7 @@
           (let* ((fields (split-string (buffer-substring-no-properties
                                         (line-beginning-position) (line-end-position)) "\t"))
                  (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
-                 (actual (nl-llm-toolcall-parse llm-jp input nil))
+                 (actual (nl-llm-toolcall-parse llm-jp input (equal "partial" (nth 1 fields))))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
                  (reasoning (if (equal "-" (nth 3 fields)) ""
                               (decode-coding-string
@@ -3984,7 +3989,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 650) (= mismatches 0))))
+       (and (= count 664) (= mismatches 0))))
     (let* ((parser (nl-llm-toolcall-parser
                     "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
                     '(:tools ((:name "special_function")))))

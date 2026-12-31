@@ -208,12 +208,12 @@ when omitted.  The returned parser is immutable and safe to reuse."
                   (cl-loop for (key child-value) on value by #'cddr
                            always
                            (or (plist-member properties key)
-                               (and (plist-member schema :additionalProperties)
-                                    (let ((additional (plist-get schema :additionalProperties)))
-                                      (or (eq additional t)
-                                          (and (listp additional)
-                                               (nl-llm-toolcall--schema-valid-p
-                                                child-value additional))))))))))))
+                               (or (not (plist-member schema :additionalProperties))
+                                   (let ((additional (plist-get schema :additionalProperties)))
+                                     (or (eq additional t)
+                                         (and (listp additional)
+                                              (nl-llm-toolcall--schema-valid-p
+                                               child-value additional))))))))))))
 
 (defun nl-llm-toolcall--json-read (text)
   "Read JSON TEXT into plist/list values, repairing a streamed prefix first."
@@ -1412,9 +1412,16 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
   (let* ((scanned (nl-llm-toolcall--scan-harmony parser text partial))
          (calls (car scanned)) (spans (cadr scanned)) kept-calls kept-spans)
     (while calls
-      (unless (nl-llm-toolcall--llm-jp-final-body-p text (caar spans))
-        (push (car calls) kept-calls)
-        (push (car spans) kept-spans))
+      (let* ((call (car calls)) (span (car spans))
+             (message (string-match (regexp-quote "<|message|>") text (car span)))
+             (body-start (and message (+ message (length "<|message|>"))))
+             (body-first (and body-start (string-match "[^ \t\r\n]" text body-start)))
+             (object-root (and body-first (< body-first (length text))
+                               (= (aref text body-first) ?{))))
+        (unless (nl-llm-toolcall--llm-jp-final-body-p text (car span))
+          (push (if object-root call (plist-put (copy-sequence call) :arguments "{"))
+                kept-calls)
+          (push span kept-spans)))
       (setq calls (cdr calls) spans (cdr spans)))
     (list (nreverse kept-calls) (nreverse kept-spans))))
 
@@ -1513,6 +1520,68 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
   (string-match-p
    "to=functions\\..*<|end|><|start|>[ \t]*assistant<|channel|>final<|message|>"
    text))
+
+(defun nl-llm-toolcall--llm-jp-incomplete-call-p (text)
+  "Return non-nil when an LLM-jp header has incomplete JSON arguments."
+  (let ((cursor 0) incomplete)
+    (while (and (not incomplete) (string-match "to=functions\\." text cursor))
+      (let* ((at (match-beginning 0))
+             (name-start (match-end 0))
+             (start (or (let ((position 0) found)
+                          (while (and (string-match (regexp-quote "<|start|>") text position)
+                                      (< (match-beginning 0) at))
+                            (setq found (match-beginning 0) position (match-end 0)))
+                          found)
+                        at))
+             (previous-message (string-match (regexp-quote "<|message|>") text start))
+             (message (string-match (regexp-quote "<|message|>") text name-start))
+             (header-p (or (null previous-message) (> previous-message at)))
+             (body-start (and message (+ message (length "<|message|>"))))
+             (root-start (and body-start (string-match "[^ \t\r\n]" text body-start)))
+             (object-start (and root-start (= (aref text root-start) ?{) root-start))
+             (object-end (and object-start
+                              (nl-llm-toolcall--find-end text object-start ?{ ?})))
+             (raw (and object-end (substring text object-start object-end))))
+        (when (and header-p message object-start
+                   (or (null object-end)
+                       (condition-case nil (progn (ignore (json-parse-string raw)) nil)
+                         (error t))))
+          (setq incomplete t))
+        (setq cursor (max (1+ at) (or object-end name-start)))))
+    incomplete))
+
+(defun nl-llm-toolcall--llm-jp-dangling-end-p (text)
+  "Return non-nil when a call ends without a following parallel call."
+  (let ((cursor 0) invalid)
+    (while (and (not invalid) (string-match "to=functions\\." text cursor))
+      (let* ((at (match-beginning 0))
+             (name-start (match-end 0))
+             (start (or (let ((position 0) found)
+                          (while (and (string-match (regexp-quote "<|start|>") text position)
+                                      (< (match-beginning 0) at))
+                            (setq found (match-beginning 0) position (match-end 0)))
+                          found)
+                        at))
+             (previous-message (string-match (regexp-quote "<|message|>") text start))
+             (message (string-match (regexp-quote "<|message|>") text name-start))
+             (header-p (or (null previous-message) (> previous-message at))))
+        (when (and header-p message)
+          (let* ((body-start (+ message (length "<|message|>")))
+                 (object-start (string-match "{" text body-start))
+                 (object-end (and object-start
+                                  (nl-llm-toolcall--find-end text object-start ?{ ?})))
+                 (after (or object-end body-start)))
+            (while (and (< after (length text))
+                        (memq (aref text after) '(32 9 10 13)))
+              (setq after (1+ after)))
+            (when (and object-end
+                       (string-prefix-p "<|end|>" (substring text after))
+                       (not (string-prefix-p "<|start|>"
+                                             (substring text (+ after (length "<|end|>")))))
+                       (= (+ after (length "<|end|>")) (length text)))
+              (setq invalid t))))
+        (setq cursor (max (1+ at) name-start))))
+    invalid))
 
 (defun nl-llm-toolcall--harmony-xml-string-only-schema-p (schema &optional depth)
   "Whether SCHEMA's declared value types contain only strings."
@@ -2319,8 +2388,10 @@ markers remain in content until their call can be parsed."
                        (t raw))))
          (llm-jp-invalid (and (eq format 'llm-jp-harmony)
                               (or (nl-llm-toolcall--llm-jp-incomplete-analysis-p text)
+                                  (nl-llm-toolcall--llm-jp-incomplete-call-p text)
                                   (nl-llm-toolcall--llm-jp-invalid-header-p parser text)
-                                  (nl-llm-toolcall--llm-jp-call-followed-by-final-p text))))
+                                  (nl-llm-toolcall--llm-jp-call-followed-by-final-p text)
+                                  (nl-llm-toolcall--llm-jp-dangling-end-p text))))
          (stream-partial
           (and partial (not (nl-llm-toolcall-parser-continue-final-message parser))))
          (scanned (cond ((and (eq format 'minimax-m3)
@@ -2338,7 +2409,7 @@ markers remain in content until their call can be parsed."
                         ((and (eq format 'llm-jp-harmony)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
-                         (nl-llm-toolcall--scan-llm-jp-harmony parser text stream-partial))
+                         (nl-llm-toolcall--scan-llm-jp-harmony parser text nil))
                         ((and (eq format 'functionary-v3-2)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))

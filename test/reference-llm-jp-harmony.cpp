@@ -46,6 +46,20 @@ int main() {
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 1}<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 2}",
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking",
         "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"arg1\":",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"arg1\": 1",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"arg1\": 1}",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"arg1\": 1} <|end|>",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"arg1\": \"bad\"}",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"other\": 1}",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>[]",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>null",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>1",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>\"text\"",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>true",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>false",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{}",
+        "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"arg1\": 1, \"extra\": true}"
     };
     const std::vector<unsigned int> seeds = {833697574, 270544960, 1592594996, 2130750037};
     const std::vector<std::string> shapes = {
@@ -155,7 +169,9 @@ int main() {
         common_chat_peg_mapper mapper(message);
         mapper.from_ast(context.ast, result);
         for (unsigned char c : input) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
-        std::cout << std::dec << '\t' << (result.success() ? "success" : "fail") << '\t';
+        std::cout << std::dec << '\t'
+                  << (result.success() ? "success" : result.need_more_input() ? "partial" : "fail")
+                  << '\t';
         for (unsigned char c : message.content) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
         std::cout << std::dec << '\t';
         if (message.reasoning_content.empty()) std::cout << '-';
