@@ -21,6 +21,8 @@ reference_kwargs_harness=$(mktemp)
   > test/fixtures/chat-kwargs-preserve-false.expected
 "$reference_kwargs_harness" true '"low"' implicit \
   > test/fixtures/chat-kwargs-preserve-true.expected
+"$reference_kwargs_harness" null '""' implicit \
+  > test/fixtures/chat-kwargs-preserve-none.expected
 rm -f "$reference_kwargs_harness"
 "$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-literal.json \

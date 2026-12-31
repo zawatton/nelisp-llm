@@ -511,6 +511,18 @@ Preserve an omitted tools field as undefined, as the reference does."
     (with-temp-buffer
       (insert-file-contents
        "test/fixtures/chat-kwargs-preserve-true.expected")
+      (buffer-string)))
+  (nl-llm-chat-test-check
+   "non-Boolean preserve_reasoning and empty effort derive no fields"
+   (equal
+    (nl-llm-chat-apply nil
+                       (list :template template
+                             :add-generation-prompt nil
+                             :kwargs '(:preserve_reasoning nil
+                                       :reasoning_effort "")))
+    (with-temp-buffer
+      (insert-file-contents
+       "test/fixtures/chat-kwargs-preserve-none.expected")
       (buffer-string)))))
 
 (let ((expected-file "test/fixtures/chat-ascii-case.expected"))
