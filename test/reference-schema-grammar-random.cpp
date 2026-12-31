@@ -62,7 +62,7 @@ int main() {
         std::mt19937 rng(seed);
         const int case_count = 20;
         for (int index = 0; index < case_count; index++) {
-            const int shape = (index + static_cast<int>(seed_index) * case_count) % 65;
+            const int shape = (index + static_cast<int>(seed_index) * case_count) % 75;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -319,6 +319,36 @@ int main() {
                     break;
                 case 64:
                     schema_text = "{\"type\":\"object\",\"properties\":{\"groups\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Group\"}}},\"$defs\":{\"Group\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},{\"type\":\"object\",\"required\":[\"names\"],\"properties\":{\"flags\":{\"type\":\"array\",\"items\":{\"type\":\"boolean\"}}}}]}}}";
+                    break;
+                case 65:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{0}$\"}";
+                    break;
+                case 66:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{2,}$\"}";
+                    break;
+                case 67:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{,3}$\"}";
+                    break;
+                case 68:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{0,1}$\"}";
+                    break;
+                case 69:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{1,}$\"}";
+                    break;
+                case 70:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{3}$\"}";
+                    break;
+                case 71:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{2,4}$\"}";
+                    break;
+                case 72:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^a{0,0}$\"}";
+                    break;
+                case 73:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^\\\\{a\\\\}$\"}";
+                    break;
+                case 74:
+                    schema_text = "{\"type\":\"string\",\"pattern\":\"^(ab){2,3}$\"}";
                     break;
                 default:
                     schema_text = "{\"allOf\":[{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"string\"}}},false]}";
