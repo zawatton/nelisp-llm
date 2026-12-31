@@ -53,6 +53,12 @@
   "Normalize one OpenAI-style MESSAGE."
   (nl-llm-chat--fields message))
 
+(defun nl-llm-chat--set-default-field (fields name value)
+  "Return FIELDS with default NAME=VALUE only when NAME is absent."
+  (if (assoc name fields)
+      fields
+    (append fields (list (cons name value)))))
+
 (defun nl-llm-chat-apply (messages plist)
   "Render MESSAGES using options in PLIST and return a string.
 PLIST accepts :template, :tools, :add-generation-prompt, :kwargs, :bos,
@@ -83,7 +89,25 @@ and :eos. MESSAGES may contain plists or alists in OpenAI form."
          (vars (append kwargs
                        (cl-remove-if (lambda (entry)
                                        (assoc-string (car entry) kwargs))
-                                     fixed))))
+                                     fixed)))
+         (preserve-reasoning (assoc "preserve_reasoning" vars))
+         (reasoning-effort (assoc "reasoning_effort" vars)))
+    ;; b13726 derives these values when a caller has not supplied the field.
+    (when (and preserve-reasoning
+               (memq (cdr preserve-reasoning) '(t :false)))
+      (let ((enabled (cdr preserve-reasoning)))
+        (setq vars (nl-llm-chat--set-default-field vars "preserve_thinking" enabled)
+              vars (nl-llm-chat--set-default-field vars "clear_thinking"
+                                                   (if enabled :false t))
+              vars (nl-llm-chat--set-default-field
+                    vars "truncate_history_thinking" (if enabled :false t))
+              vars (nl-llm-chat--set-default-field vars "drop_thinking"
+                                                   (if enabled :false t)))))
+    (when (and reasoning-effort
+               (stringp (cdr reasoning-effort))
+               (not (string-empty-p (cdr reasoning-effort))))
+      (setq vars (nl-llm-chat--set-default-field
+                  vars "reasoning_strength" (cdr reasoning-effort))))
     (unless (stringp template)
       (error "Chat template must be a string"))
     (nl-llm-jinja-render (nl-llm-jinja-compile template) vars)))

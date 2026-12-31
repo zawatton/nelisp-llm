@@ -4,6 +4,24 @@ ulimit -c 0
 REF=${LLAMA_REF:-../llama-ref}
 export LLAMA_REF=$REF
 mkdir -p test/fixtures
+reference_kwargs_harness=$(mktemp)
+"${CXX:-c++}" -O2 \
+  -DGGML_BACKEND_SHARED -DGGML_SHARED -DGGML_USE_CPU -DLLAMA_SHARED -DLLAMA_SUBPROCESS \
+  -I"$REF/src/common" -I"$REF/src/vendor/nlohmann/.." \
+  -I"$REF/src/vendor/sheredom/.." -I"$REF/src/include" \
+  -I"$REF/src/ggml/include" test/gen-chat-kwargs-reference.cpp \
+  -o "$reference_kwargs_harness" -Wl,-rpath,"$REF/build/bin" \
+  "$REF/build/bin/libllama-common.so.1.2.0" \
+  "$REF/build/common/libllama-common-base.a" \
+  "$REF/build/bin/libllama.so.1.2.0" \
+  "$REF/build/bin/libggml.so.1.3.0" \
+  "$REF/build/bin/libggml-cpu.so.1.3.0" \
+  "$REF/build/bin/libggml-base.so.1.3.0"
+"$reference_kwargs_harness" false '"high"' explicit \
+  > test/fixtures/chat-kwargs-preserve-false.expected
+"$reference_kwargs_harness" true '"low"' implicit \
+  > test/fixtures/chat-kwargs-preserve-true.expected
+rm -f "$reference_kwargs_harness"
 "$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-literal.json \
   --output test/fixtures/chat-literal.expected test/chat-literal.jinja \

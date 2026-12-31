@@ -480,6 +480,39 @@ Preserve an omitted tools field as undefined, as the reference does."
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((template (with-temp-buffer
+                  (insert-file-contents "test/chat-kwargs-reasoning.jinja")
+                  (buffer-string))))
+  (nl-llm-chat-test-check
+   "explicit reasoning capability kwargs keep their supplied values"
+   (equal
+    (nl-llm-chat-apply nil
+                       (list :template template
+                             :add-generation-prompt nil
+                             :kwargs '(:preserve_reasoning :false
+                                       :reasoning_effort "high"
+                                       :preserve_thinking t
+                                       :clear_thinking :false
+                                       :truncate_history_thinking :false
+                                       :drop_thinking :false
+                                       :reasoning_strength "custom")))
+    (with-temp-buffer
+      (insert-file-contents
+       "test/fixtures/chat-kwargs-preserve-false.expected")
+      (buffer-string))))
+  (nl-llm-chat-test-check
+   "true preserve_reasoning derives true-preserving capability fields"
+   (equal
+    (nl-llm-chat-apply nil
+                       (list :template template
+                             :add-generation-prompt nil
+                             :kwargs '(:preserve_reasoning t
+                                       :reasoning_effort "low")))
+    (with-temp-buffer
+      (insert-file-contents
+       "test/fixtures/chat-kwargs-preserve-true.expected")
+      (buffer-string)))))
+
 (let ((expected-file "test/fixtures/chat-ascii-case.expected"))
   (nl-llm-chat-test-check
    "case tests and filters, and string alnum, match ASCII rules"
