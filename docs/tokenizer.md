@@ -751,3 +751,21 @@ Zonos3 whitespace and line-ending regression shapes. Fresh seed 903106 passed
 unparse-special byte, or plain detokenized-byte differences on Emacs and
 NeLisp. One generated configuration was skipped because the reference program
 could not load it.
+
+## Fresh full pre-tokenizer family matrix
+
+The earlier note that a full pre-tokenizer sweep remained unverified is
+superseded by the fresh seed `990000` run. It covered all 103 names extracted
+from b13726 `llama-vocab.cpp` against Qwen2, Llama BPE, and GPT-2: 1,200
+random cases per pair, 367,200 cases total. Emacs and NeLisp both reported
+zero ID-vector differences, zero unparse-special detokenized-byte differences,
+and zero plain detokenized-byte differences. The three `pre=whitespace`
+pairs were skipped because b13726 aborts when tokenizing these generated
+inputs; all other 306 pairs completed. The matrix includes mixed Unicode,
+line endings, whitespace runs, punctuation, numbers, special-token pieces,
+and invalid UTF-8 byte shapes.
+
+The final `make test-tokenizer` and `make test-tokenizer-nelisp` runs also
+passed. Each reported zero differences across random, WPM, SPM, special,
+model, and line-ending cases. The 100 KB encode timings were 0.750 s on Emacs
+and 0.437 s on NeLisp.
