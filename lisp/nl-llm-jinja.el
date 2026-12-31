@@ -23,6 +23,10 @@
     "test_is_lt" "test_is_lessthan" "test_is_ne" "test_is_in"
     "test_is_test" "test_is_sameas" "test_is_escaped" "test_is_filter")
   "Names registered in llama.cpp b13726's global Jinja function table.")
+(defconst nl-llm-jinja--object-method-names
+  '("get" "keys" "list" "values" "items" "tojson" "string"
+    "length" "dictsort" "join")
+  "Names of built-in methods on b13726 Jinja objects.")
 (defvar nl-llm-jinja--loop-control nil)
 (defvar nl-llm-jinja--loop-depth 0)
 (defvar nl-llm-jinja--macro-depth 0)
@@ -1372,10 +1376,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     indices))
      'utf-8-unix)))
 
-(defun nl-llm-jinja--member (value key)
-  "Read KEY from VALUE, returning the missing sentinel when absent."
+(defun nl-llm-jinja--member (value key &optional static)
+  "Read KEY from VALUE, returning the missing sentinel when absent.
+When STATIC is non-nil, resolve b13726 object methods before object keys."
   (cond
    ((eq value nl-llm-jinja--missing) nl-llm-jinja--missing)
+   ((and static (stringp key) (member key nl-llm-jinja--object-method-names)
+         (or (hash-table-p value)
+             (and (consp value) (consp (car value)))))
+    (list 'nl-llm-jinja-builtin-function key value))
    ((hash-table-p value)
     (nl-llm-jinja--object-table-get value key nl-llm-jinja--missing))
    ((and (or (integerp key) (eq key t) (eq key :false)) (stringp value))
@@ -3212,7 +3221,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
       (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('member
      (nl-llm-jinja--member
-      (nl-llm-jinja--eval (nth 1 expression) vars) (nth 2 expression)))
+      (nl-llm-jinja--eval (nth 1 expression) vars) (nth 2 expression) t))
     ('unary
      (let ((value (nl-llm-jinja--eval (nth 2 expression) vars)))
        (unless (numberp value)
@@ -3309,8 +3318,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
      (let* ((callee-expression (nth 1 expression))
             (callee (nl-llm-jinja--eval callee-expression vars)))
        (if (nl-llm-jinja--builtin-function-value-p callee)
-           (nl-llm-jinja--eval
-            (list 'call (cadr callee) (nth 2 expression)) vars)
+           (if (nth 2 callee)
+               (nl-llm-jinja--eval
+                (list 'method (list 'literal (nth 2 callee))
+                      (cadr callee) (nth 2 expression)) vars)
+             (nl-llm-jinja--eval
+              (list 'call (cadr callee) (nth 2 expression)) vars))
          (let ((arguments (nl-llm-jinja--eval-call-arguments
                            (nth 2 expression) vars)))
            (cond
