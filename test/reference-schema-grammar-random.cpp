@@ -60,9 +60,9 @@ int main() {
     for (size_t seed_index = 0; seed_index < seeds.size(); ++seed_index) {
         const uint32_t seed = seeds[seed_index];
         std::mt19937 rng(seed);
-        const int case_count = seed_index + 1 == seeds.size() ? 30 : 27;
+        const int case_count = 20;
         for (int index = 0; index < case_count; index++) {
-            const int shape = (index + static_cast<int>(seed_index) * 27) % 49;
+            const int shape = (index + static_cast<int>(seed_index) * case_count) % 65;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -271,6 +271,54 @@ int main() {
                     break;
                 case 48:
                     schema_text = "{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"v\":{\"type\":\"array\",\"items\":{\"const\":\"x\"}}}},{\"type\":\"object\",\"properties\":{\"v\":{\"type\":\"array\",\"items\":{\"type\":\"boolean\"}}}}]}}";
+                    break;
+                case 49:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"allOf\":[{\"type\":\"integer\",\"minimum\":-2},{\"type\":\"integer\",\"maximum\":5}]}}";
+                    break;
+                case 50:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"a\"}},\"required\":[\"kind\"],\"additionalProperties\":false},{\"type\":\"null\"}]}}";
+                    break;
+                case 51:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"anyOf\":[{\"$ref\":\"#/$defs/Entry\"},{\"enum\":[\"none\",\"unset\"]}]},\"$defs\":{\"Entry\":{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}}}}}";
+                    break;
+                case 52:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"type\":[\"object\",\"array\"],\"properties\":{\"named\":{\"type\":\"string\"}},\"items\":{\"type\":\"integer\",\"minimum\":0}}}";
+                    break;
+                case 53:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"array\",\"items\":{\"enum\":[\"red\",\"blue\"]}},{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}}}]}}";
+                    break;
+                case 54:
+                    schema_text = "{\"allOf\":[{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"integer\"}},{\"type\":\"array\",\"maxItems\":3,\"items\":{\"type\":\"integer\",\"minimum\":0}}]}";
+                    break;
+                case 55:
+                    schema_text = "{\"anyOf\":[{\"allOf\":[{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"array\",\"minItems\":1}]},{\"type\":\"object\",\"properties\":{\"fallback\":{\"const\":true}}}]}";
+                    break;
+                case 56:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"rows\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}}},\"required\":[\"rows\"],\"additionalProperties\":{\"type\":\"string\"}}}";
+                    break;
+                case 57:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Node\"},\"$defs\":{\"Node\":{\"oneOf\":[{\"type\":\"null\"},{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Node\"}}]}}}";
+                    break;
+                case 58:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"grid\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Cell\"}}},\"$defs\":{\"Cell\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1},{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"number\"}}}]}}}}";
+                    break;
+                case 59:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"fixed\":{\"const\":\"f\"}},\"additionalProperties\":{\"anyOf\":[{\"$ref\":\"#/$defs/Number\"},{\"type\":\"array\",\"items\":{\"enum\":[\"a\",\"b\"]}}]},\"$defs\":{\"Number\":{\"type\":\"integer\",\"minimum\":0}}}";
+                    break;
+                case 60:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"}},\"required\":[\"id\"]},{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}]}}";
+                    break;
+                case 61:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"string\",\"pattern\":\"^[A-Z]{2}[0-9]+$\",\"minLength\":4},{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"pattern\":\"^[a-z]+$\"}}}]}}";
+                    break;
+                case 62:
+                    schema_text = "{\"type\":\"array\",\"items\":[{\"type\":\"array\",\"items\":[{\"const\":\"x\"},{\"type\":\"integer\"}]},{\"type\":\"object\",\"properties\":{\"rest\":{\"type\":\"array\",\"items\":{\"type\":\"boolean\"}}}}]}";
+                    break;
+                case 63:
+                    schema_text = "{\"allOf\":[{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},{\"type\":\"array\",\"items\":{\"allOf\":[{\"type\":\"integer\",\"minimum\":-1},{\"type\":\"integer\",\"maximum\":9}]}}]}";
+                    break;
+                case 64:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"groups\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Group\"}}},\"$defs\":{\"Group\":{\"allOf\":[{\"type\":\"object\",\"properties\":{\"names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}},{\"type\":\"object\",\"required\":[\"names\"],\"properties\":{\"flags\":{\"type\":\"array\",\"items\":{\"type\":\"boolean\"}}}}]}}}";
                     break;
                 default:
                     schema_text = "{\"allOf\":[{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"string\"}}},false]}";

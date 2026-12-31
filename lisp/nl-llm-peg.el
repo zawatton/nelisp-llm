@@ -837,6 +837,12 @@ Return the rule name."
       (push (nl-llm-peg--grammar-quote literal) parts))
     (mapconcat #'identity (nreverse parts) " ")))
 
+(defun nl-llm-peg--grammar-pattern-digits-p (text)
+  "Return non-nil when TEXT contains only decimal digits and is nonempty."
+  (and (stringp text) (> (length text) 0)
+       (cl-every (lambda (character) (and (>= character ?0) (<= character ?9)))
+                 (string-to-list text))))
+
 (defun nl-llm-peg--grammar-pattern-parse (depth)
   "Parse the current regex suffix recursively at DEPTH."
   (let ((items nil) (closed nil))
@@ -924,51 +930,57 @@ Return the rule name."
           (setq nl-llm-peg--grammar-pattern-position
                 (1+ nl-llm-peg--grammar-pattern-position)))
          ((= character ?{)
-          (let ((end (string-match "}" nl-llm-peg--grammar-pattern-text
-                                   nl-llm-peg--grammar-pattern-position)))
+          (let ((end (string-search "}" nl-llm-peg--grammar-pattern-text
+                                    nl-llm-peg--grammar-pattern-position)))
             (if (null end)
                 (setq nl-llm-peg--grammar-pattern-unsupported t)
               (let* ((parts (split-string
                              (substring nl-llm-peg--grammar-pattern-text
                                         (1+ nl-llm-peg--grammar-pattern-position) end)
                              "," nil))
-                     (item (car items)) (minimum 0) (maximum 2147483647))
+                     (item (car items))
+                     (single (and (= (length parts) 1)
+                                  (nl-llm-peg--grammar-pattern-digits-p (car parts))))
+                     (range (and (= (length parts) 2)
+                                 (or (string-empty-p (car parts))
+                                     (nl-llm-peg--grammar-pattern-digits-p (car parts)))
+                                 (or (string-empty-p (cadr parts))
+                                     (nl-llm-peg--grammar-pattern-digits-p (cadr parts)))))
+                     (minimum 0) (maximum 2147483647))
                 (setq nl-llm-peg--grammar-pattern-position (1+ end))
-                (if (or (> (length parts) 2) (null item)
-                        (cl-some (lambda (part)
-                                   (and (not (string-empty-p part))
-                                        (not (string-match-p "\\`[0-9]+\\'" part))))
-                                 parts))
+                (if (or (null item) (not (or single range)))
                     (if item
                         (setq nl-llm-peg--grammar-pattern-unsupported t)
                       (setq nl-llm-peg--grammar-pattern-invalid t))
-                  (if (= (length parts) 1)
+                  (progn
+                   (if single
                       (setq minimum (string-to-number (car parts))
                             maximum minimum)
-                    (unless (string-empty-p (car parts))
-                      (setq minimum (string-to-number (car parts))))
-                    (unless (string-empty-p (cadr parts))
-                      (setq maximum (string-to-number (cadr parts))))
-                    (setq items (cdr items))
-                    (let ((rule (nl-llm-peg--grammar-pattern-render item)))
-                      (unless (cdr item)
-                        (let ((id (cdr (assoc rule nl-llm-peg--grammar-pattern-sub-rule-ids))))
-                          (unless id
-                            (setq id (format "%s-%d" nl-llm-peg--grammar-pattern-name
-                                             (1+ (length nl-llm-peg--grammar-pattern-sub-rule-ids))))
-                            (push (cons rule id) nl-llm-peg--grammar-pattern-sub-rule-ids)
-                            (nl-llm-peg--grammar-pattern-emit id rule))
-                          (setq rule id)))
-                      (setq maximum (max minimum maximum))
-                      (push
-                       (cons (cond
-                              ((= maximum 0) "")
-                              ((and (= minimum 0) (= maximum 1)) (concat rule "?"))
-                              ((and (= minimum 1) (= maximum 2147483647)) (concat rule "+"))
-                              ((and (= minimum 0) (= maximum 2147483647)) (concat rule "*"))
-                              (t (format "%s{%d,%s}" rule minimum
-                                         (if (= maximum 2147483647) "" maximum)))) nil)
-                       items))))))))
+                     (progn
+                       (unless (string-empty-p (car parts))
+                         (setq minimum (string-to-number (car parts))))
+                       (unless (string-empty-p (cadr parts))
+                         (setq maximum (string-to-number (cadr parts))))))
+                   (setq maximum (max minimum maximum)
+                         items (cdr items))
+                   (let ((rule (nl-llm-peg--grammar-pattern-render item)))
+                     (unless (cdr item)
+                       (let ((id (cdr (assoc rule nl-llm-peg--grammar-pattern-sub-rule-ids))))
+                         (unless id
+                           (setq id (format "%s-%d" nl-llm-peg--grammar-pattern-name
+                                            (1+ (length nl-llm-peg--grammar-pattern-sub-rule-ids))))
+                           (push (cons rule id) nl-llm-peg--grammar-pattern-sub-rule-ids)
+                           (nl-llm-peg--grammar-pattern-emit id rule))
+                         (setq rule id)))
+                     (push
+                      (cons (cond
+                             ((= maximum 0) "")
+                             ((and (= minimum 0) (= maximum 1)) (concat rule "?"))
+                             ((and (= minimum 1) (= maximum 2147483647)) (concat rule "+"))
+                             ((and (= minimum 0) (= maximum 2147483647)) (concat rule "*"))
+                             (t (format "%s{%d,%s}" rule minimum
+                                        (if (= maximum 2147483647) "" maximum)))) nil)
+                      items))))))))
          (t
           (let ((literal ""))
             (while (and (< nl-llm-peg--grammar-pattern-position
