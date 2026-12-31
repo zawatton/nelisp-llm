@@ -515,7 +515,8 @@ Return the rule name."
                           (lambda (pair) (member (car pair) required)) pairs))
          (optional-pairs (cl-remove-if
                           (lambda (pair) (member (car pair) required)) pairs))
-         (key-rules nil))
+         (key-rules nil)
+         (key-occurrences nil))
     (when (and (null pairs) (not has-additional))
       (cl-return-from nl-llm-peg--grammar-schema-object
         (nl-llm-peg--grammar-schema-add-primitive "object")))
@@ -524,14 +525,21 @@ Return the rule name."
         (nl-llm-peg--grammar-schema-add-primitive "object")))
     (dolist (pair pairs)
       (let* ((key (car pair))
-             (value-name (nl-llm-peg--grammar-rule-name (concat name "-" key)))
+             (occurrence (or (cdr (assoc key key-occurrences)) 0))
+             (value-name
+              (nl-llm-peg--grammar-rule-name
+               (concat name "-" key (if (= occurrence 0) ""
+                                       (number-to-string (1- occurrence))))))
              (value-parser
               (nl-llm-peg-schema
                child value-name (cdr pair) nil root-schema
                (or (cdr (assoc key property-paths))
                    (concat (or path "#") "/properties/" key))))
              (value-rule (nl-llm-peg--grammar-expression value-parser))
-             (kv-name (concat value-name "-kv"))
+             (kv-name
+              (concat name "-" key "-kv"
+                      (if (= occurrence 0) ""
+                        (number-to-string (1- occurrence)))))
              (kv-expression
               (concat (nl-llm-peg--grammar-quote (json-serialize key))
                       " space \":\" space " value-rule)))
@@ -544,6 +552,9 @@ Return the rule name."
         ;; name through the last definition for that key.
         (setq key-rules (cl-remove key key-rules :key #'car :test #'equal))
         (push (cons key kv-name) key-rules)
+        (if (assoc key key-occurrences)
+            (setcdr (assoc key key-occurrences) (1+ occurrence))
+          (push (cons key 1) key-occurrences))
         ))
     (setq key-rules (nreverse key-rules))
     (when (and has-additional (not (eq additional :false)) (not (null additional)))
@@ -1280,7 +1291,8 @@ Return the rule name."
                (and (listp all-of)
                     (cl-remove-if
                      (lambda (part)
-                       (or (plist-member part :anyOf)
+                       (or (memq part '(t :false))
+                           (plist-member part :anyOf)
                            (plist-member part :oneOf)))
                      all-of)))
               (single-all-of (and (listp all-of) (= (length all-of) 1)))
